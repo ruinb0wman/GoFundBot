@@ -12,6 +12,9 @@ export default defineConfig({
     include: ['src/__tests__/**/*.test.{js,ts}'],
     setupFiles: ['src/__tests__/setup.ts'],
   },
+server: {
+    allowedHosts: ['albedo.tail36b860.ts.net'],
+  },
   resolve: {
     ...viteConfig.resolve,
   },

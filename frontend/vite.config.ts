@@ -31,6 +31,7 @@ export default defineConfig({
   // 两个 Vue 运行时 → 跨库的 inject/provide 全失效（lucide Icon 就是这么炸的）。
   resolve: { alias, dedupe: ['vue', '@lucide/vue'] },
   server: {
+    allowedHosts: ['albedo.tail36b860.ts.net'],
     port: 8517,
     strictPort: true,
     // 源码在仓外：fs.allow 一旦设置就覆盖默认值，项目根要自己列

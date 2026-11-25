@@ -56,25 +56,36 @@ export function useMarketOverview(props: any) {
       }
     }
 
+    const au9999 = data.map((i: any) => parseFloat(i.au9999_price) || null)
     const chinaGold = data.map((i: any) => parseFloat(i.china_gold_price) || null)
     const zhoudafu = data.map((i: any) => parseFloat(i.zhoudafu_price) || null)
+    // 现货黄金源数据是美元/盎司，服务端已按 USD/CNY 折成元/克（usd_cny 取不到时整列缺）
+    const spotCny = data.map((i: any) => parseFloat(i.spot_gold_cny_price) || null)
+    const hasSpotCny = spotCny.some((v: number | null) => v != null)
+    const spotLegend = '现货黄金(折人民币)'
     return {
-      grid: { top: 20, right: 20, bottom: 30, left: 55, containLabel: false },
+      // 图例（bottom:0）会压住 x 轴刻度，底部留够 56px
+      grid: { top: 20, right: 20, bottom: 56, left: 55, containLabel: false },
       tooltip: {
         trigger: 'axis',
         formatter: (params: any) => {
           const idx = params[0]?.dataIndex
           if (idx == null) return ''
           const d = data[idx]
-          return `<b>${d.date}</b><br/>中国黄金: ${d.china_gold_price} (${d.china_gold_change})<br/>周大福: ${d.zhoudafu_price} (${d.zhoudafu_change})`
+          return `<b>${d.date}</b><br/>黄金9999: ${d.au9999_price ?? '—'} (${d.au9999_change ?? '—'})<br/>现货黄金: ${d.spot_gold_price ?? '—'} 美元/盎司${d.spot_gold_cny_price ? ` ≈ ${d.spot_gold_cny_price} 元/克` : ''}<br/>中国黄金: ${d.china_gold_price ?? '—'} (${d.china_gold_change ?? '—'})<br/>周大福: ${d.zhoudafu_price ?? '—'} (${d.zhoudafu_change ?? '—'})`
         }
       },
-      legend: { data: ['中国黄金', '周大福'], bottom: 0, textStyle: { fontSize: 12 } },
+      legend: { data: ['黄金9999', ...(hasSpotCny ? [spotLegend] : []), '中国黄金', '周大福'], bottom: 0, textStyle: { fontSize: 12 } },
       xAxis: { type: 'category', data: dates, axisLabel: { color: cssVar('--text-tertiary', '#9ca3af'), fontSize: 10 }, axisTick: { show: false } },
       yAxis: { type: 'value', scale: true, splitLine: { lineStyle: { type: 'dashed', color: cssVar('--border-subtle', '#f0f0f0') } }, axisLabel: { color: cssVar('--text-tertiary', '#9ca3af'), fontSize: 10 } },
       series: [
-        { name: '中国黄金', data: chinaGold, type: 'line', smooth: true, symbol: 'circle', symbolSize: 4, lineStyle: { width: 2, color: cssVar('--color-warning', '#faad14') }, itemStyle: { color: cssVar('--color-warning', '#faad14') } },
-        { name: '周大福', data: zhoudafu, type: 'line', smooth: true, symbol: 'circle', symbolSize: 4, lineStyle: { width: 2, color: cssVar('--color-primary', '#1677ff') }, itemStyle: { color: cssVar('--color-primary', '#1677ff') } }
+        // connectNulls：三条线日历不同（Au9999 只在交易日有 bar，品牌价周末也更新），
+        // x 轴是三者日期的并集 → 某家当天没数据就是 null，不连就成断线。
+        { name: '黄金9999', data: au9999, type: 'line', smooth: true, connectNulls: true, symbol: 'circle', symbolSize: 4, lineStyle: { width: 2, color: cssVar('--color-info', '#13c2c2') }, itemStyle: { color: cssVar('--color-info', '#13c2c2') } },
+        // 伦敦金折人民币：虚线提示这是折算值（卡片仍按美元/盎司展示）
+        ...(hasSpotCny ? [{ name: spotLegend, data: spotCny, type: 'line', smooth: true, connectNulls: true, symbol: 'circle', symbolSize: 4, lineStyle: { width: 2, type: 'dashed', color: cssVar('--color-purple', '#9254de') }, itemStyle: { color: cssVar('--color-purple', '#9254de') } }] : []),
+        { name: '中国黄金', data: chinaGold, type: 'line', smooth: true, connectNulls: true, symbol: 'circle', symbolSize: 4, lineStyle: { width: 2, color: cssVar('--color-warning', '#faad14') }, itemStyle: { color: cssVar('--color-warning', '#faad14') } },
+        { name: '周大福', data: zhoudafu, type: 'line', smooth: true, connectNulls: true, symbol: 'circle', symbolSize: 4, lineStyle: { width: 2, color: cssVar('--color-primary', '#1677ff') }, itemStyle: { color: cssVar('--color-primary', '#1677ff') } }
       ]
     }
   })

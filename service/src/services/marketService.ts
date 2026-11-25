@@ -1139,6 +1139,38 @@ export async function fetchGoldRealtime(): Promise<Record<string, any>> {
   }
 }
 
+/** 1 金衡盎司 = 31.1034768 克 */
+const TROY_OUNCE_GRAMS = 31.1034768;
+
+/**
+ * 现货黄金是美元/盎司，折算成元/克要一个 USD/CNY 汇率。
+ * 新浪 `fx_susdcny` 是当前唯一不用 key 的现成源（东财 push2 的外汇 secid 已取不到数）。
+ * 拿不到就返回 null —— 图表少一条折算线，不影响其它三条。
+ */
+async function fetchUsdCnyRate(): Promise<number | null> {
+  const key = 'gold:usdcny';
+  const cached = cache.get<number>(key);
+  if (cached) return cached.value;
+
+  try {
+    const text = await fetchUrl('https://hq.sinajs.cn/list=fx_susdcny', {
+      timeoutMs: 5000,
+      proxy: 'never',
+      encoding: 'gbk',
+      headers: { Referer: 'https://finance.sina.com.cn' },
+    });
+    // 字段：0 时间、1 昨收、5 今开、6 最高、7 最低、8 最新价
+    const rate = parseFloat((String(text).match(/"([^"]*)"/)?.[1] ?? '').split(',')[8]);
+    if (!(rate > 1 && rate < 20)) throw new Error(`unexpected USD/CNY from sina: ${rate}`);
+    return cache.set(key, rate, ttl.goldHistory).value;
+  } catch (error) {
+    logger.warn('USD/CNY rate unavailable, spot gold will not be converted', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
+}
+
 export async function getGoldHistory(days: number = 10): Promise<Record<string, any>> {
   const cacheKey = `gold:history:${days}`;
   const cached = cache.get<Record<string, any>>(cacheKey);
@@ -1163,30 +1195,51 @@ export async function getGoldHistory(days: number = 10): Promise<Record<string, 
       return JSON.parse(text.replace('var quote_json = ', ''));
     };
 
-    const [data1, data2] = await Promise.all([
+    const [data1, data2, data3, data4, usdCny] = await Promise.all([
       fetchMetalHistory('JO_52683'),
       fetchMetalHistory('JO_42660'),
+      fetchMetalHistory('JO_71'),
+      // 现货黄金（伦敦金）是美元/盎司；卡片照旧按美元展示，只有图表折算成元/克。
+      // 它只是多出来的对比线 —— 挂了不能连累上面三条国内金价。
+      fetchMetalHistory('JO_92233').catch(() => null),
+      fetchUsdCnyRate(),
     ]);
 
-    const raw1 = data1?.data || [];
-    const raw2 = data2?.data || [];
+    // 三个报价的日历不一致（Au9999 只在交易日有 bar、品牌价周末也更新），按数组下标配对会错位，只能按日期合并。
+    // `time` 是**北京零点**的时间戳（UTC 前一天 16:00），直接 toISOString 会整体退一天。
+    const rows = new Map<string, Record<string, any>>();
+    const merge = (parsed: any, priceKey: string, changeKey: string) => {
+      for (const item of parsed?.data || []) {
+        const t = item.time || 0;
+        const date = t ? new Date(t + 8 * 3600 * 1000).toISOString().slice(0, 10) : '';
+        if (!date) continue;
+        const row = rows.get(date) ?? { date };
+        row[priceKey] = item.q1 ?? 'N/A';
+        row[changeKey] = String(item.q70 ?? 'N/A');
+        rows.set(date, row);
+      }
+    };
+    merge(data1, 'china_gold_price', 'china_gold_change');
+    merge(data2, 'zhoudafu_price', 'zhoudafu_change');
+    merge(data3, 'au9999_price', 'au9999_change');
+    merge(data4, 'spot_gold_price', 'spot_gold_change');
 
-    const result = raw1.map((item: any, i: number) => {
-      const t = item.time || 0;
-      const date = t ? new Date(t).toISOString().slice(0, 10) : '';
-      const gold2 = raw2[i] || {};
-      return {
-        date,
-        china_gold_price: item.q1 ?? 'N/A',
-        china_gold_change: String(item.q70 ?? 'N/A'),
-        zhoudafu_price: gold2.q1 ?? 'N/A',
-        zhoudafu_change: String(gold2.q70 ?? 'N/A'),
-      };
-    });
+    // 美元/盎司 → 元/克（三个国内序列都是元/克，折算后才能同轴比较）。汇率取不到就不出折列。
+    if (usdCny) {
+      for (const row of rows.values()) {
+        const usd = parseFloat(row.spot_gold_price);
+        if (Number.isFinite(usd) && usd > 0) {
+          row.spot_gold_cny_price = +(usd * usdCny / TROY_OUNCE_GRAMS).toFixed(2);
+        }
+      }
+    }
+
+    const result = [...rows.values()].sort((a, b) => String(a.date).localeCompare(String(b.date)));
 
     const data = {
       success: true,
       data: result,
+      usd_cny: usdCny,
       update_time: new Date().toISOString(),
     };
     cache.set(cacheKey, data, ttl.goldHistory);
