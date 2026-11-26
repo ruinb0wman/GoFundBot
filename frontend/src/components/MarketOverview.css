@@ -1,12 +1,13 @@
 .market-overview-container { display: flex; flex-direction: column; gap: 16px; }
 .market-section { background: var(--bg-card); border-radius: 12px; padding: 16px; box-shadow: var(--shadow-sm); }
-.section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid var(--border-subtle); padding-bottom: 8px; }
+.section-header { display: flex; justify-content: space-between; align-items: center; column-gap: 8px; margin-bottom: 12px; border-bottom: 1px solid var(--border-subtle); padding-bottom: 8px; }
 .section-header h3 { margin: 0; font-size: 1.1em; color: var(--text-primary); }
-.section-header .header-actions { display: flex; gap: 6px; }
+.section-header .header-actions { display: flex; gap: 6px; margin-left: auto; }
 /* 指数走势头部：更新/日期恒两行；宽度不够时三个 tab 整行下移，而不是被压成两行字 */
 .trend-header { flex-wrap: nowrap; justify-content: flex-start; align-items: flex-start; column-gap: 8px; }
 .trend-head { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 6px; flex: 1 1 auto; min-width: 0; }
 .trend-head h3 { flex: 0 0 auto; }
+.trend-head .header-actions { margin-left: 0; }
 .trend-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: 0 0 auto; margin-left: auto; }
 .tab-group { display: flex; gap: 8px; flex: 0 0 auto; }
 .tab-group span { font-size: 0.85em; color: var(--text-secondary); cursor: pointer; padding: 2px 8px; border-radius: 4px; transition: all 0.2s; user-select: none; white-space: nowrap; }

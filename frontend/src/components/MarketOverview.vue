@@ -29,10 +29,10 @@
     <div class="market-section">
       <div class="section-header">
         <h3><RLucideIcon name="Globe" :size="20" /> {{ '全球行情' }}</h3>
+        <a class="doc-link" href="/docs/market-global" target="_blank" title="查看文档" @click="openDocLink($event, '/docs/market-global')">
+          <RLucideIcon name="HelpCircle" :size="16" />
+        </a>
         <div class="header-actions">
-          <a class="doc-link" href="/docs/market-global" target="_blank" title="查看文档" @click="openDocLink($event, '/docs/market-global')">
-            <RLucideIcon name="HelpCircle" :size="16" />
-          </a>
           <span class="update-tag" :class="{ failed: indicesStatus === 'failed' }" v-if="indicesUpdateTime">
             {{ indicesStatus === 'success' ? '更新于' : '获取失败' + ': ' }}{{ formatUpdateTime(indicesUpdateTime) }}
           </span>
@@ -66,15 +66,15 @@
     <div class="market-section">
       <div class="section-header">
         <h3><RLucideIcon name="BarChart3" :size="20" /> {{ '近7日A股成交量' }}</h3>
+        <a class="doc-link" href="/docs/market-volume" target="_blank" title="查看文档" @click="openDocLink($event, '/docs/market-volume')">
+          <RLucideIcon name="HelpCircle" :size="16" />
+        </a>
         <div class="header-actions">
-          <a class="doc-link" href="/docs/market-volume" target="_blank" title="查看文档" @click="openDocLink($event, '/docs/market-volume')">
-            <RLucideIcon name="HelpCircle" :size="16" />
-          </a>
           <span class="update-tag" :class="{ failed: volumeStatus === 'failed' }" v-if="volumeUpdateTime">
-          {{ volumeStatus === 'success' ? '更新于' : '获取失败' + ': ' }}{{ formatUpdateTime(volumeUpdateTime) }}
-        </span>
-        <span class="date-tag" v-if="aVolume.length && aVolume[aVolume.length - 1].date">{{ '数据日期' }} {{ formatDataDate(aVolume[aVolume.length - 1].date) }}</span>
-      </div>
+            {{ volumeStatus === 'success' ? '更新于' : '获取失败' + ': ' }}{{ formatUpdateTime(volumeUpdateTime) }}
+          </span>
+          <span class="date-tag" v-if="aVolume.length && aVolume[aVolume.length - 1].date">{{ '数据日期' }} {{ formatDataDate(aVolume[aVolume.length - 1].date) }}</span>
+        </div>
     </div>
     <div class="chart-container volume-chart-container">
         <v-chart class="chart" :option="volumeOption" autoresize :theme="echartThemeName" v-if="aVolume.length" />
@@ -85,14 +85,14 @@
     <div class="market-section">
       <div class="section-header">
         <h3><RLucideIcon name="TrendingUp" :size="20" /> {{ '今日资金流向' }}</h3>
+        <a class="doc-link" href="/docs/market-money-flow" target="_blank" title="查看文档" @click="openDocLink($event, '/docs/market-money-flow')">
+          <RLucideIcon name="HelpCircle" :size="16" />
+        </a>
         <div class="header-actions">
-          <a class="doc-link" href="/docs/market-money-flow" target="_blank" title="查看文档" @click="openDocLink($event, '/docs/market-money-flow')">
-            <RLucideIcon name="HelpCircle" :size="16" />
-          </a>
           <span class="update-tag" :class="{ failed: moneyFlowStatus === 'failed' }" v-if="moneyFlowUpdateTime">
-          {{ moneyFlowStatus === 'success' ? '更新于' : '获取失败' + ': ' }}{{ formatUpdateTime(moneyFlowUpdateTime) }}
-        </span>
-        <span class="date-tag" v-if="moneyFlow && moneyFlow.date">{{ '数据日期' }} {{ formatDataDate(moneyFlow.date) }}</span>
+            {{ moneyFlowStatus === 'success' ? '更新于' : '获取失败' + ': ' }}{{ formatUpdateTime(moneyFlowUpdateTime) }}
+          </span>
+          <span class="date-tag" v-if="moneyFlow && moneyFlow.date">{{ '数据日期' }} {{ formatDataDate(moneyFlow.date) }}</span>
         </div>
       </div>
       <div class="flow-chart-container">
@@ -104,10 +104,10 @@
     <div class="market-section">
       <div class="section-header">
         <h3><RLucideIcon name="Award" :size="20" /> {{ '实时贵金属' }}</h3>
+        <a class="doc-link" href="/docs/market-gold" target="_blank" title="查看文档" @click="openDocLink($event, '/docs/market-gold')">
+          <RLucideIcon name="HelpCircle" :size="16" />
+        </a>
         <div class="header-actions">
-          <a class="doc-link" href="/docs/market-gold" target="_blank" title="查看文档" @click="openDocLink($event, '/docs/market-gold')">
-            <RLucideIcon name="HelpCircle" :size="16" />
-          </a>
           <span class="update-tag" :class="{ failed: goldStatus === 'failed' }" v-if="goldUpdateTime">
             {{ goldStatus === 'success' ? '更新于' : '获取失败' + ': ' }}{{ formatUpdateTime(goldUpdateTime) }}
           </span>
