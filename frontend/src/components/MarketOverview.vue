@@ -1,20 +1,24 @@
 ﻿<template>
   <div class="market-overview-container">
     <div class="market-section" v-if="showSSE30Min">
-      <div class="section-header">
-        <h3><RLucideIcon name="TrendingDown" :size="20" /> {{ '市场指数近一月走势' }}</h3>
-        <div class="header-actions">
-          <a class="doc-link" href="/docs/market-index-trend" target="_blank" title="查看文档" @click="openDocLink($event, '/docs/market-index-trend')">
-            <RLucideIcon name="HelpCircle" :size="16" />
-          </a>
+      <div class="section-header trend-header">
+        <div class="trend-head">
+          <h3><RLucideIcon name="TrendingDown" :size="20" /> {{ '市场指数近一月走势' }}</h3>
+          <div class="header-actions">
+            <a class="doc-link" href="/docs/market-index-trend" target="_blank" title="查看文档" @click="openDocLink($event, '/docs/market-index-trend')">
+              <RLucideIcon name="HelpCircle" :size="16" />
+            </a>
+          </div>
+          <div class="tab-group">
+            <span v-for="tab in tabs" :key="tab.key" :class="{ active: activeTab === tab.key }" @click="activeTab = tab.key">{{ tab.name }}</span>
+          </div>
         </div>
-        <div class="tab-group">
-          <span v-for="tab in tabs" :key="tab.key" :class="{ active: activeTab === tab.key }" @click="activeTab = tab.key">{{ tab.name }}</span>
+        <div class="trend-meta">
+          <span class="update-tag" :class="{ failed: klineStatus === 'failed' || !hasCurrentData }" v-if="klineUpdateTime">
+            {{ (klineStatus === 'success' && hasCurrentData) ? '更新于' : '获取失败' + ': ' }}{{ formatUpdateTime(klineUpdateTime) }}
+          </span>
+          <span class="date-tag" v-if="latestKlineDate">{{ '数据日期' }} {{ formatDataDate(latestKlineDate) }}</span>
         </div>
-        <span class="update-tag" :class="{ failed: klineStatus === 'failed' || !hasCurrentData }" v-if="klineUpdateTime">
-          {{ (klineStatus === 'success' && hasCurrentData) ? '更新于' : '获取失败' + ': ' }}{{ formatUpdateTime(klineUpdateTime) }}
-        </span>
-        <span class="date-tag" v-if="latestKlineDate">{{ '数据日期' }} {{ formatDataDate(latestKlineDate) }}</span>
       </div>
       <div class="chart-container sse-chart-container">
         <v-chart class="chart" :option="currentChartOption" autoresize :theme="echartThemeName" v-if="hasCurrentData" />
