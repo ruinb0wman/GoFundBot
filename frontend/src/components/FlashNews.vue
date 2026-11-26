@@ -5,14 +5,14 @@
     <div class="news-header-bar">
       <div class="header-left">
         <h3 class="header-title"><RLucideIcon name="Newspaper" :size="18" /> {{ '7×24 快讯' }}</h3>
-        <span v-if="!loading && newsList.length" class="count-badge">{{ newsList.length }} {{ '条' }}</span>
-      </div>
-      <div class="header-right">
         <a class="doc-link" href="/docs/market-news" target="_blank" title="查看文档" @click="openDocLink($event, '/docs/market-news')">
           <RLucideIcon name="HelpCircle" :size="16" />
         </a>
+        <RButton class="refresh-btn" circle size="small" icon="RefreshCw" @click="resetAndFetch" :loading="loading" :title="'刷新快讯'" />
+      </div>
+      <div class="header-meta" v-if="sourcesText || (!loading && newsList.length)">
+        <span v-if="!loading && newsList.length" class="count-badge">{{ newsList.length }} {{ '条' }}</span>
         <span v-if="sourcesText" class="sources-tag" :title="sourcesText">{{ sourcesText }}</span>
-        <RButton circle size="small" icon="RefreshCw" @click="resetAndFetch" :loading="loading" :title="'刷新快讯'" />
       </div>
     </div>
 
@@ -335,8 +335,8 @@ onMounted(() => {
 
 .news-header-bar {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  gap: 6px;
   padding: 12px 14px;
   border-bottom: 1px solid var(--border-default);
   flex-shrink: 0;
@@ -345,7 +345,8 @@ onMounted(() => {
 .header-title { margin: 0; font-size: 15px; font-weight: 700; color: var(--text-primary); }
 .count-badge { font-size: 11px; font-weight: 600; color: var(--color-primary); background: var(--color-primary-bg); padding: 2px 8px; border-radius: var(--radius-md); }
 
-.header-right { display: flex; align-items: center; gap: 8px; }
+.refresh-btn { margin-left: auto; }
+.header-meta { display: flex; align-items: center; gap: 6px; min-width: 0; }
 
 .doc-link { display: inline-flex; align-items: center; color: var(--text-tertiary); transition: color 0.2s; }
 .doc-link:hover { color: var(--color-primary); }
