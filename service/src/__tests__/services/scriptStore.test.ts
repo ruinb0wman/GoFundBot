@@ -35,7 +35,7 @@ describe('scriptStore (markdown folder)', () => {
 
     const raw = readFileSync(join(dir, '月定投.md'), 'utf8');
     expect(raw).toContain('id: 1');
-    expect(raw).toContain('name: 月定投');
+    expect(raw).toContain('title: 月定投');
     expect(raw).toContain('```js\nfunction onDay(s) { return {} }\n```');
 
     // 运行元数据只进 DB，代码文件一个字节都不动（git diff 保持干净）
@@ -97,9 +97,32 @@ describe('scriptStore (markdown folder)', () => {
     const raw = readFileSync(join(dir, '带散文.md'), 'utf8');
     expect(raw).toContain('# 我的方案');
     expect(raw).toContain('思路说明。');
-    expect(raw).toContain('name: 改过的名字');
+    expect(raw).toContain('title: 改过的名字');
     expect(raw).toContain('function onDay(s) { return {} }');
     expect(raw).not.toContain('return { buy: [] }');
+  });
+
+  it('never clobbers knowledge-base frontmatter (title / description / tags / source)', async () => {
+    const { store, dir } = await freshModules();
+    writeFileSync(
+      join(dir, '知识库页.md'),
+      '---\ntitle: "旧笔记方案"\ndescription: "从 logseq 迁来"\ntags: [trading]\nsource: Knowledge1/pages/x.md\n---\n\n```js\nCODE\n```\n',
+      'utf8'
+    );
+
+    const [script] = store.listStrategyScripts();
+    // `title` 当名字用；`source`（知识库的迁来路径）不能当成 origin=manual
+    expect(script.name).toBe('旧笔记方案');
+    expect(script.source).toBe('manual');
+
+    store.updateStrategyScript(script.id, { code: 'CODE2' });
+    const raw = readFileSync(join(dir, '知识库页.md'), 'utf8');
+    expect(raw).toContain('title: "旧笔记方案"');
+    expect(raw).toContain('description: "从 logseq 迁来"');
+    expect(raw).toContain('tags: [trading]');
+    expect(raw).toContain('source: Knowledge1/pages/x.md');
+    expect(raw).toContain('origin: manual');
+    expect(raw).toContain('CODE2');
   });
 
   it('accepts any fence flavour: info string 带参数、波浪线、无语言', async () => {

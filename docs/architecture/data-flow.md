@@ -61,7 +61,9 @@ page / pi ──> service fundService ──> ProviderChain ──> （净值）
 - 策略记忆**不在 SQLite**：每条策略 = 文件夹里的一个 `.md`（frontmatter 存 `id`/`title`/`tags`/`active`/`source`/时间戳，正文 = 内容）。
   路径在 `/api/settings` 的 `strategy.dir`（未配置 = 列表空、写入 400）；删除是移到 `<目录>/.trash/`。
   SQLite `strategies` 表只在首次配置目录时被一次性导出成 md（之后不再读，表留着当备份）。
-- 回测方案同款：每条方案 = 方案文件夹里的一个 `.md`（frontmatter 存 `id`/`name`/`source`/时间戳，正文是 ```js 代码块）。
+- 回测方案同款：每条方案 = 方案文件夹里的一个 `.md`（frontmatter 存 `id`/`title`/`origin`/时间戳，正文是 ```js 代码块）。
+  `title` 沿用知识库（OpenKnowledge 页面）的写法；`origin`（ai/manual）刻意避开知识库自己的 `source`
+  —— 那里是「从哪个旧笔记迁来的路径」，覆盖掉就等于毁掉它的迁移元数据。其余键（`description`/`tags`/`migrated`…）原样保留。
   路径在 `/api/settings` 的 `script.dir`。**「上次运行」不写文件**（会让每次回测都脏一次 git diff），落 `strategy_script_runs` 表。
 
 - 前端 `db/{positions,strategyMemory,strategyScripts}.ts` 保留原导出签名、内部转发 HTTP。

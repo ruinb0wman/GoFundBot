@@ -1,12 +1,14 @@
 /**
  * 回测方案 —— 一个文件夹里的 markdown 文件（真源是磁盘，不是 SQLite）。
  *
- * 一个文件 = 一个方案：frontmatter 存 `id`/`name`/`source`/时间戳，正文是一个代码块，
+ * 一个文件 = 一个方案：frontmatter 存 `id`/`title`/`origin`/时间戳，正文是一个代码块，
  * 里面就是 `prepare()`/`onDay()`。文件夹路径由 settings 配置（`settingsService.getScriptDir()`），
  * 未配置时列表为空、写入报错（页面会引导去设置）。
  *
  * 与 `strategyStore.ts` 同一套路（`id` 在 frontmatter、文件名随意、临时文件 + rename 原子写、
- * 删除移到 `.trash/`），两处差别：
+ * 删除移到 `.trash/`），三处差别：
+ * - **不覆盖别人的键**：写回时只动上面那 5 个已知键，其余（`description`/`tags`/`migrated`/知识库的
+ *   `source`…）逐行原样保留；改已有文件时也只替换代码块，散文不动。
  * - 正文外面包一层代码块（`fenceFor` 按代码里最长的反引号串加长围栏，模板字符串不会撑破文件）；
  *   用户丢进来的**裸代码 md**（无围栏）也能读。
  * - **「上次运行」不进文件**：它是易变状态，写进 frontmatter 会让每次跑回测都脏一次 git diff，
@@ -41,7 +43,15 @@ export interface StrategyScriptInput {
 
 type Meta = Record<string, unknown>;
 
-const KNOWN_KEYS = ['id', 'name', 'source', 'createdAt', 'updatedAt'];
+// 只碰这几个键；`title` 沿用知识库（OpenKnowledge 页面）的写法，`origin` 避开它自己的 `source`
+// （那里的 source 是「从哪个旧笔记迁来的路径」，不能覆盖）。其余键一律原样保留。
+const KNOWN_KEYS = ['id', 'title', 'origin', 'createdAt', 'updatedAt'];
+/** 我们自己写过的旧键 → 新键（写回时就地改名，不留第二套约定）。 */
+const RENAMED = new Map([
+  ['name', 'title'],
+  ['source', 'origin'],
+]);
+const ORIGIN_VALUES = ['ai', 'manual'];
 const MARKDOWN = /\.md$/i;
 // 反引号或波浪线围栏，后面允许任意 info string（```js / ```js title="x" / ~~~js 都算）
 const FENCE_LINE = /^(`{3,}|~{3,})[^`~]*$/;
@@ -78,6 +88,11 @@ function parseMeta(text: string): Meta {
     if (pair) meta[pair[1]] = parseScalar(pair[2]);
   }
   return meta;
+}
+
+/** 只用来判断 `source:` 那一行是不是我们自己写的（ai / manual）。 */
+function parseScalarValue(raw: string): string {
+  return String(parseScalar(raw));
 }
 
 function quote(value: string): string {
@@ -135,12 +150,20 @@ function patchFile(raw: string, meta: Meta, code: string): string {
   for (const line of (text ?? '').split('\n')) {
     if (!line.trim()) continue;
     const pair = /^([A-Za-z0-9_-]+)\s*:\s*(.*)$/.exec(line);
-    if (pair && KNOWN_KEYS.includes(pair[1])) {
-      if (meta[pair[1]] === undefined) continue;
-      kept.push(`${pair[1]}: ${renderScalar(meta[pair[1]])}`);
-      seen.add(pair[1]);
+    const key = pair === null ? '' : pair[1];
+    const target = KNOWN_KEYS.includes(key) ? key : RENAMED.get(key) ?? '';
+    // `source: Knowledge1/pages/x.md` 是知识库的迁来路径，不是我们的 origin —— 留着
+    const ours = target !== '' && (target !== 'origin' || ORIGIN_VALUES.includes(parseScalarValue(pair![2])));
+    if (ours) {
+      if (meta[target] === undefined) continue;
+      // 键和值都没变才保留原行（不抹掉用户/知识库的引号写法，减少无意义的 git diff）；
+      // 键被改名（name→title / source→origin）时必须重写，否则改名等于没发生
+      const lineValue = parseScalar(pair![2]);
+      const unchanged = key === target && String(lineValue) === String(meta[target]);
+      kept.push(unchanged ? line : `${target}: ${renderScalar(meta[target])}`);
+      seen.add(target);
     } else {
-      kept.push(line); // 未知键 / 非键行一律保留
+      kept.push(line); // 未知键 / 知识库自己的键：原样保留
     }
   }
   for (const key of KNOWN_KEYS) {
@@ -215,8 +238,8 @@ function writeRecord(dir: string, name: string, rec: StrategyScriptRecord, extra
   const meta: Meta = {
     ...extra,
     id: rec.id,
-    name: rec.name,
-    source: rec.source,
+    title: rec.name,
+    origin: rec.source,
     createdAt: new Date(rec.createdAt).toISOString(),
     updatedAt: new Date(rec.updatedAt).toISOString(),
   };
@@ -284,9 +307,10 @@ function readEntries(dir: string): Entry[] {
       raw,
       rec: {
         id: Number(meta.id) > 0 ? Math.floor(Number(meta.id)) : 0,
-        name: String(meta.name ?? '').trim() || firstHeading(body) || name.replace(MARKDOWN, ''),
+        name:
+          String(meta.title ?? meta.name ?? '').trim() || firstHeading(body) || name.replace(MARKDOWN, ''),
         code: unwrapCode(body),
-        source: meta.source === 'ai' ? 'ai' : 'manual',
+        source: (meta.origin ?? meta.source) === 'ai' ? 'ai' : 'manual',
         createdAt: toMs(meta.createdAt) ?? mtime,
         updatedAt: toMs(meta.updatedAt) ?? mtime,
         lastRunAt: null,
