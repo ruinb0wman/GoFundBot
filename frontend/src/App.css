@@ -42,7 +42,12 @@
 .mode-btn.active { background: rgba(255, 255, 255, 0.22); color: white; font-weight: 600; }
 [data-theme="dark"] .mode-switch { background: rgba(255, 255, 255, 0.05); }
 [data-theme="dark"] .mode-btn.active { background: rgba(255, 255, 255, 0.15); }
-.app-main { flex: 1; display: flex; flex-direction: column; max-width: 1920px; width: 100%; margin: 0 auto; padding: 20px; }
+/* 壳层滚动：文档本身不滚，滚动收在 .app-main 内部。文档一旦滚起来，6px 细滚动条会缩窄视口，
+ * 底部 TabBar（position: fixed; left/right: 0）就比窗口窄 6px，看着像被滚动条挤了一下。 */
+#app { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+.app-main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; width: 100%; padding: 20px; }
+/* 1920 上限从 .app-main 挪到内容层：滚动条才贴在窗口右边，而不是 1920 盒子右边 */
+.dashboard-layout, .main-layout { width: 100%; max-width: 1920px; margin: 0 auto; }
 .dashboard-layout { display: grid; grid-template-columns: 380px 1fr 380px; gap: 20px; flex: 1; min-height: 0; transition: grid-template-columns 0.3s ease; }
 .dashboard-layout.full-content { grid-template-columns: 380px 1fr; }
 .dashboard-sidebar { overflow-y: auto; }

@@ -456,6 +456,11 @@ secid 写进 `globalIndexDefs.ts`（`DJI` ↔ `100.DJIA`）。**注意它的字�
 库里那条 `@media (max-width:768px){ button,a,input…{min-height:44px} }` 已删除 —— 它只改高度不改内距，把
 `.r-btn--small` 压成 28×44 的畸形形状。新增控件请靠 density，**别再写全局 min-height**。
 
+**页面滚动收在 `.app-main` 内部（2026-11-28）**：`#app { height: 100dvh; overflow: hidden }` + `.app-main { overflow-y: auto; min-height: 0 }`。
+文档一旦滚起来，6px 细滚动条会缩窄视口，底部 `RTabBar`（`position: fixed; left/right: 0`）就比窗口窄 6px（390 窗 → tabbar 384.6）。
+连带的两条约定：路由切换自己 `appMain.scrollTo({ top: 0 })`（router 的 `scrollBehavior` 只管文档，已失效）；
+`max-width: 1920px` 也从 `.app-main` 挪到 `.dashboard-layout / .main-layout`，滚动条才贴窗口右边而不是内容中间。
+
 手机上的 6 个根因（都是「量一下就知道」的类型，别凭肉眼断言）：
 
 - **`1fr` 带 min-content 下限**：`FundDetail.css` 的 `.dashboard{1fr 380px}` 把宽内容顶出屏幕（390 宽下整页横溢 36px）

@@ -15,9 +15,9 @@
           <div class="mode-switch">
             <button class="mode-btn" :class="{ active: route.name === 'dashboard' }" @click="resetToDashboard"><RLucideIcon name="Home" :size="16" /> {{ '市场大盘' }}</button>
             <button class="mode-btn" :class="{ active: route.name === 'screening' }" @click="router.push({ name: 'screening' })"><RLucideIcon name="Search" :size="16" /> {{ '基金筛选' }}</button>
-            <button class="mode-btn" :class="{ active: route.name === 'backtest' || route.name === 'backtest-fund' }" @click="router.push({ name: 'backtest' })"><RLucideIcon name="Code2" :size="16" /> {{ '回测' }}</button>
             <button class="mode-btn" :class="{ active: route.name === 'portfolio' }" @click="router.push({ name: 'portfolio' })"><RLucideIcon name="BarChart3" :size="16" /> {{ '估值与持仓' }}</button>
             <button class="mode-btn" :class="{ active: route.name === 'research' }" @click="router.push({ name: 'research' })"><RLucideIcon name="TrendingUp" :size="16" /> {{ '投研看板' }}</button>
+            <button class="mode-btn" :class="{ active: route.name === 'backtest' || route.name === 'backtest-fund' }" @click="router.push({ name: 'backtest' })"><RLucideIcon name="Code2" :size="16" /> {{ '回测' }}</button>
             <button class="mode-btn" :class="{ active: route.name === 'strategy' }" @click="router.push({ name: 'strategy' })"><RLucideIcon name="NotebookPen" :size="16" /> {{ '策略研究' }}</button>
           </div>
           <AlertBadge />
@@ -28,7 +28,7 @@
       </div>
     </header>
 
-    <main class="app-main">
+    <main ref="appMain" class="app-main">
       <div v-if="route.meta.rightbar" class="dashboard-layout" :class="{ 'full-content': showFullContent }">
         <aside class="dashboard-sidebar">
           <FundWatchlist
@@ -93,6 +93,7 @@ import FlashNews from './components/FlashNews.vue'
 import SectorRank from './components/SectorRank.vue'
 import AlertBadge from './components/AlertBadge.vue'
 import { useApp } from './composables/useApp'
+import { ref, watch } from 'vue'
 
 defineOptions({ name: 'App' })
 
@@ -104,13 +105,17 @@ const {
   handleAddToCompare, handleRemoveFromCompare, handleClearCompare
 } = useApp()
 
+// 文档不再滚动（滚动在 .app-main 内），路由切换要自己回到顶部，替代 router 的 scrollBehavior
+const appMain = ref<HTMLElement | null>(null)
+watch(() => route.fullPath, () => appMain.value?.scrollTo({ top: 0 }))
+
 // 抽屉与底部标签栏共用一份导航数据（键 = 路由名）
 const navItems = [
   { key: 'dashboard', label: '市场大盘', icon: 'Home' },
   { key: 'screening', label: '基金筛选', icon: 'Search' },
-  { key: 'backtest', label: '回测', icon: 'Code2' },
   { key: 'portfolio', label: '估值与持仓', icon: 'BarChart3' },
   { key: 'research', label: '投研看板', icon: 'TrendingUp' },
+  { key: 'backtest', label: '回测', icon: 'Code2' },
   { key: 'strategy', label: '策略研究', icon: 'NotebookPen' },
 ]
 const shortLabels: Record<string, string> = { dashboard: '大盘', screening: '筛选', backtest: '回测', portfolio: '持仓', research: '投研', strategy: '策略' }
