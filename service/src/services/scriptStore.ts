@@ -215,7 +215,8 @@ function requireDir(): string {
 
 function listMarkdown(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && MARKDOWN.test(entry.name) && !entry.name.startsWith('.'))
+    // `.` 开头是隐藏/回收站，`_` 开头是模板与草稿 —— 都不出现在方案列表里
+    .filter((entry) => entry.isFile() && MARKDOWN.test(entry.name) && !/^[._]/.test(entry.name))
     .map((entry) => entry.name)
     .sort();
 }

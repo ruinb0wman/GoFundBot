@@ -147,6 +147,15 @@ describe('scriptStore (markdown folder)', () => {
     expect(readdirSync(join(dir, '.trash'))).toHaveLength(1);
   });
 
+  it('ignores `_` templates and `.` hidden files', async () => {
+    const { store, dir } = await freshModules();
+    store.createStrategyScript({ name: '真方案', code: 'CODE' });
+    writeFileSync(join(dir, '_模板.md'), '---\ntitle: 模板\n---\n\n```js\nTEMPLATE\n```\n', 'utf8');
+    writeFileSync(join(dir, '.hidden.md'), '```js\nHIDDEN\n```\n', 'utf8');
+
+    expect(store.listStrategyScripts().map((s) => s.name)).toEqual(['真方案']);
+  });
+
   it('is empty and read-only until a folder is configured', async () => {
     const { store } = await freshModules();
     delete process.env.GOFUND_SCRIPT_DIR;

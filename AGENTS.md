@@ -15,7 +15,8 @@
 - **例外①：策略记忆（strategies）已不在 SQLite**（2026-10-30）——一条策略 = 用户设置的那个 markdown 文件夹里的一个 `.md`
   （`service/src/services/strategyStore.ts`；路径落 `settings.strategy.dir`，默认空 = 未配置）。旧 `strategies` 表只在首次配置目录时导出一回，之后不再读。
 - **例外②：回测方案（strategy_scripts）同理**（2026-11-28）——一个方案 = `settings.script.dir` 文件夹里的一个 `.md`
-  （`service/src/services/scriptStore.ts`，代码在 ```js 块里）。只有「上次运行」留在 DB 的 `strategy_script_runs`（迁移 008），
+  （`service/src/services/scriptStore.ts`，代码在 ```js 块里；frontmatter 只动 `id/title/origin/时间戳`，
+  知识库自己的 `source`/`description`/`tags` 原样保留；`_` 开头的 md 当草稿跳过，可放模板）。只有「上次运行」留在 DB 的 `strategy_script_runs`（迁移 008），
   不写进 frontmatter —— 否则每跑一次回测就脏一次 git diff。
 - 缓存（**P3.4 起都在 service SQLite**）：净值序列（`nav_history`，覆盖度判断 + 10 年保留 / 300 万行上限）、筛选库（`screening_funds`）
 - 记录形状（原 Dexie 接口）在 `frontend/src/types/records.ts`
