@@ -5,8 +5,9 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
-// 策略记忆现在落在 markdown 文件夹（`GOFUND_STRATEGY_DIR`），不再是 SQLite。
+// 策略记忆与回测方案都落在 markdown 文件夹（`GOFUND_STRATEGY_DIR` / `GOFUND_SCRIPT_DIR`）。
 const strategyDir = mkdtempSync(join(tmpdir(), 'gofund-user-data-'));
+const scriptDir = mkdtempSync(join(tmpdir(), 'gofund-user-scripts-'));
 
 vi.hoisted(() => {
   process.env.GOFUND_DB_PATH = ':memory:';
@@ -21,6 +22,9 @@ async function createApp() {
   process.env.GOFUND_STRATEGY_DIR = strategyDir;
   rmSync(strategyDir, { recursive: true, force: true });
   mkdirSync(strategyDir, { recursive: true });
+  process.env.GOFUND_SCRIPT_DIR = scriptDir;
+  rmSync(scriptDir, { recursive: true, force: true });
+  mkdirSync(scriptDir, { recursive: true });
 
   const { watchlistRouter } = await import('../../routes/watchlist.routes.js');
   const { positionsRouter } = await import('../../routes/positions.routes.js');

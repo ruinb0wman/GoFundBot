@@ -5,7 +5,8 @@ import { getDb } from '../db/index.js';
 /**
  * 应用设置，落 SQLite `settings` 表的单行 JSON（key = 'app'）。
  *
- * 两个子域：`proxy`（网络代理）与 `strategy`（策略记忆的 markdown 文件夹）。
+ * 三个子域：`proxy`（网络代理）、`strategy`（策略记忆的 markdown 文件夹）与
+ * `script`（回测方案的 markdown 文件夹）。
  * service 不做 LLM 调用（pi 是唯一 AI），因此不存任何 API 密钥。
  */
 
@@ -13,8 +14,8 @@ export interface ProxySettings {
   url: string;
 }
 
-export interface StrategySettings {
-  /** 策略文件夹绝对路径；空串 = 未配置（策略记忆不可用）。 */
+export interface DirSettings {
+  /** 文件夹绝对路径；空串 = 未配置（该功能不可用）。 */
   dir: string;
   /** 旧 SQLite 策略导出成 md 的时间戳；非空表示已导出过，不再重复导出。 */
   importedAt: number | null;
@@ -22,7 +23,8 @@ export interface StrategySettings {
 
 export interface AppSettings {
   proxy: ProxySettings;
-  strategy: StrategySettings;
+  strategy: DirSettings;
+  script: DirSettings;
 }
 
 const SETTINGS_KEY = 'app';
@@ -50,15 +52,27 @@ function load(): AppSettings {
           dir: parsed.strategy?.dir ?? '',
           importedAt: parsed.strategy?.importedAt ?? null,
         },
+        script: {
+          dir: parsed.script?.dir ?? '',
+          importedAt: parsed.script?.importedAt ?? null,
+        },
       };
     } catch (error) {
       logger.warn('settings row is not valid JSON; falling back to env default', {
         error: String(error),
       });
-      _cache = { proxy: { url: envProxyUrl() }, strategy: { dir: '', importedAt: null } };
+      _cache = {
+        proxy: { url: envProxyUrl() },
+        strategy: { dir: '', importedAt: null },
+        script: { dir: '', importedAt: null },
+      };
     }
   } else {
-    _cache = { proxy: { url: envProxyUrl() }, strategy: { dir: '', importedAt: null } };
+    _cache = {
+      proxy: { url: envProxyUrl() },
+      strategy: { dir: '', importedAt: null },
+      script: { dir: '', importedAt: null },
+    };
   }
 
   _applyProxy(_cache.proxy.url);
@@ -76,20 +90,33 @@ function save(settings: AppSettings): void {
 
 export function getSettings(): AppSettings {
   const settings = load();
-  return { proxy: { ...settings.proxy }, strategy: { ...settings.strategy } };
+  return {
+    proxy: { ...settings.proxy },
+    strategy: { ...settings.strategy },
+    script: { ...settings.script },
+  };
 }
 
 export function getProxySettings(): ProxySettings {
   return { ...load().proxy };
 }
 
-export function getStrategySettings(): StrategySettings {
+export function getStrategySettings(): DirSettings {
   return { ...load().strategy };
+}
+
+export function getScriptSettings(): DirSettings {
+  return { ...load().script };
 }
 
 /** 策略文件夹：settings 优先，其次 `GOFUND_STRATEGY_DIR`（默认没有目录 = 空串）。 */
 export function getStrategyDir(): string {
   return load().strategy.dir || process.env.GOFUND_STRATEGY_DIR || '';
+}
+
+/** 回测方案文件夹：settings 优先，其次 `GOFUND_SCRIPT_DIR`。 */
+export function getScriptDir(): string {
+  return load().script.dir || process.env.GOFUND_SCRIPT_DIR || '';
 }
 
 export function updateSettings(partial: Partial<AppSettings>): AppSettings {
@@ -100,11 +127,15 @@ export function updateSettings(partial: Partial<AppSettings>): AppSettings {
   if (partial.strategy !== undefined) {
     current.strategy = { ...current.strategy, ...partial.strategy };
   }
+  if (partial.script !== undefined) {
+    current.script = { ...current.script, ...partial.script };
+  }
   save(current);
   _applyProxy(current.proxy.url);
   logger.info('Settings updated', {
     proxy: current.proxy.url ? 'configured' : 'not configured',
     strategyDir: current.strategy.dir || 'not configured',
+    scriptDir: current.script.dir || 'not configured',
   });
   return getSettings();
 }

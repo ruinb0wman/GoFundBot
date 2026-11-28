@@ -5,8 +5,9 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
-// 策略记忆落在 markdown 文件夹（不再走 SQLite 的 strategies 表）。
+// 策略记忆与回测方案都落在 markdown 文件夹（不再走 SQLite 的 strategies / strategy_scripts 表）。
 const strategyDir = mkdtempSync(join(tmpdir(), 'gofund-agent-strategies-'));
+const scriptDir = mkdtempSync(join(tmpdir(), 'gofund-agent-scripts-'));
 
 vi.hoisted(() => {
   process.env.GOFUND_DB_PATH = ':memory:';
@@ -45,6 +46,9 @@ async function freshDb() {
   process.env.GOFUND_STRATEGY_DIR = strategyDir;
   rmSync(strategyDir, { recursive: true, force: true });
   mkdirSync(strategyDir, { recursive: true });
+  process.env.GOFUND_SCRIPT_DIR = scriptDir;
+  rmSync(scriptDir, { recursive: true, force: true });
+  mkdirSync(scriptDir, { recursive: true });
 }
 
 describe('GET /api/agent/tools', () => {

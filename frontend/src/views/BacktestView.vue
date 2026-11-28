@@ -4,10 +4,12 @@
       <BacktestScriptList
         :scripts="scripts"
         :current-id="currentId"
+        :script-dir="scriptDir"
         @select="select"
         @create="newScript"
         @duplicate="duplicate"
         @remove="remove"
+        @dir-change="saveDir"
       />
     </div>
 
@@ -69,6 +71,8 @@ const initialFundCode = String(route.params.code || '')
 
 const {
   scripts,
+  scriptDir,
+  saveDir,
   currentId,
   name,
   code,

@@ -2,16 +2,27 @@
   <aside class="script-panel">
     <div class="panel-head">
       <span class="panel-title"><RLucideIcon name="Code2" :size="16" /> {{ '回测方案' }}</span>
-      <RButton size="small" plain @click="$emit('create')">
-        <RLucideIcon name="Plus" :size="14" /> {{ '新建' }}
-      </RButton>
+      <div class="panel-actions">
+        <RButton size="small" plain :title="'方案文件夹'" @click="openDir">
+          <RLucideIcon name="FolderOpen" :size="14" /> {{ '文件夹' }}
+        </RButton>
+        <RButton size="small" plain @click="$emit('create')">
+          <RLucideIcon name="Plus" :size="14" /> {{ '新建' }}
+        </RButton>
+      </div>
     </div>
 
     <div class="script-list">
       <div v-if="scripts.length === 0" class="script-empty">
         <RLucideIcon name="FileCode2" :size="26" />
-        <p>{{ '还没有保存的方案' }}</p>
-        <p class="sub">{{ '点「新建」写一段策略代码，或让右侧 AI 帮你写' }}</p>
+        <p>{{ scriptDir ? '还没有保存的方案' : '还没有配置方案文件夹' }}</p>
+        <p class="sub">
+          {{
+            scriptDir
+              ? '点「新建」写一段策略代码，或把 .md 放进文件夹后刷新'
+              : '点上方「文件夹」填一个绝对路径，目录里每个 .md 就是一个回测方案'
+          }}
+        </p>
       </div>
 
       <div
@@ -54,23 +65,54 @@
         </div>
       </div>
     </div>
+
+    <RModal :visible="dirOpen" :title="'回测方案文件夹'" :width="560" @close="dirOpen = false">
+      <div class="dir-body">
+        <label>{{ '绝对路径' }}</label>
+        <input v-model="dirInput" class="dir-input" placeholder="/home/you/notes/backtest-scripts" />
+        <p class="dir-hint">
+          {{ '一个 .md = 一个方案（代码在 ```js 块里）；目录里的文件可直接用编辑器改，也适合纳入 git。' }}
+        </p>
+        <p v-if="dirError" class="dir-error">{{ dirError }}</p>
+      </div>
+      <template #footer>
+        <RButton size="small" @click="dirOpen = false">{{ '取消' }}</RButton>
+        <RButton size="small" type="primary" @click="handleSaveDir">{{ '保存' }}</RButton>
+      </template>
+    </RModal>
   </aside>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { RButton, RLucideIcon } from '@ruinb0w/ui'
+import { RButton, RModal, RLucideIcon } from '@ruinb0w/ui'
 import type { StrategyScriptRecord } from '../../db/strategyScripts'
 
-defineProps<{ scripts: StrategyScriptRecord[]; currentId: number | null }>()
-defineEmits<{
+const props = defineProps<{ scripts: StrategyScriptRecord[]; currentId: number | null; scriptDir?: string }>()
+const emit = defineEmits<{
   select: [id: number]
   create: []
   duplicate: [id: number]
   remove: [id: number]
+  dirChange: [dir: string]
 }>()
 
 const confirmDeleteId = ref<number | null>(null)
+const dirOpen = ref(false)
+const dirInput = ref('')
+const dirError = ref('')
+
+function openDir() {
+  dirError.value = ''
+  dirInput.value = props.scriptDir ?? ''
+  dirOpen.value = true
+}
+
+function handleSaveDir() {
+  dirError.value = ''
+  emit('dirChange', dirInput.value.trim())
+  dirOpen.value = false
+}
 
 function formatTime(ts: number): string {
   return new Date(ts).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
@@ -105,6 +147,38 @@ function formatPct(value: number): string {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+.panel-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.dir-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.dir-input {
+  padding: 6px 8px;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.dir-hint {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.dir-error {
+  color: var(--color-danger);
+  font-size: 12px;
 }
 
 .script-list {

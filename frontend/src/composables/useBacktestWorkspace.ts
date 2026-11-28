@@ -10,9 +10,11 @@ import {
   createStrategyScript,
   deleteStrategyScript,
   duplicateStrategyScript,
+  fetchScriptDir,
   getStrategyScript,
   listStrategyScripts,
   recordScriptRun,
+  saveScriptDir,
   updateStrategyScript,
   type StrategyScriptRecord,
 } from '../db/strategyScripts'
@@ -34,6 +36,7 @@ function onDay(s) {
 
 export function useBacktestWorkspace(initialFundCode = '') {
   const scripts = ref<StrategyScriptRecord[]>([])
+  const scriptDir = ref('')
   const currentId = ref<number | null>(null)
   const name = ref('未命名方案')
   const code = ref(initialFundCode ? fundStarterCode(initialFundCode) : DEFAULT_STRATEGY_CODE)
@@ -54,6 +57,18 @@ export function useBacktestWorkspace(initialFundCode = '') {
 
   async function refresh() {
     scripts.value = await listStrategyScripts()
+    scriptDir.value = await fetchScriptDir()
+  }
+
+  /** 配好文件夹后立刻重读（service 会把旧 SQLite 方案一次导出成 md）。 */
+  async function saveDir(dir: string) {
+    try {
+      scriptDir.value = await saveScriptDir(dir)
+      error.value = ''
+      await refresh()
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : String(err)
+    }
   }
 
   async function select(id: number) {
@@ -132,6 +147,8 @@ export function useBacktestWorkspace(initialFundCode = '') {
 
   return {
     scripts,
+    scriptDir,
+    saveDir,
     currentId,
     currentRecord,
     name,

@@ -11,9 +11,12 @@
 4. **Python**（`python/`）— 只做数据补全（akshare/eastmoney），无 HTTP 服务，由 service `child_process.spawn()` 调（stdin/stdout JSON）。
 
 **User data lives in the service's SQLite**（P2，2026-10-07）；前端**已无 Dexie/IndexedDB**（2026-10-08 加固删掉）：
-- 用户数据（归 service）：watchlist(+groups)、positions、strategy_scripts（`service/src/db/migrations/002_user_data.ts`）
-- **例外：策略记忆（strategies）已不在 SQLite**（2026-10-30）——一条策略 = 用户设置的那个 markdown 文件夹里的一个 `.md`
+- 用户数据（归 service）：watchlist(+groups)、positions（`service/src/db/migrations/002_user_data.ts`）
+- **例外①：策略记忆（strategies）已不在 SQLite**（2026-10-30）——一条策略 = 用户设置的那个 markdown 文件夹里的一个 `.md`
   （`service/src/services/strategyStore.ts`；路径落 `settings.strategy.dir`，默认空 = 未配置）。旧 `strategies` 表只在首次配置目录时导出一回，之后不再读。
+- **例外②：回测方案（strategy_scripts）同理**（2026-11-28）——一个方案 = `settings.script.dir` 文件夹里的一个 `.md`
+  （`service/src/services/scriptStore.ts`，代码在 ```js 块里）。只有「上次运行」留在 DB 的 `strategy_script_runs`（迁移 008），
+  不写进 frontmatter —— 否则每跑一次回测就脏一次 git diff。
 - 缓存（**P3.4 起都在 service SQLite**）：净值序列（`nav_history`，覆盖度判断 + 10 年保留 / 300 万行上限）、筛选库（`screening_funds`）
 - 记录形状（原 Dexie 接口）在 `frontend/src/types/records.ts`
 
@@ -141,14 +144,14 @@ python/.venv/bin/python python/cli/check_file_length.py
 | `service/src/` | Express app with ProviderChain, all routes |
 | `service/src/app.ts` | App bootstrap — route registration, middleware |
 | `service/src/routes/` | All Express route handlers (fund, market, screening, backtest, research, agent, settings, etc.) |
-| `service/src/services/` | 数据层与计算服务（fundService, marketService, pythonRunner, settingsService（SQLite）, **userDataService**（用户数据 CRUD）, **strategyStore**（策略记忆 = markdown 文件夹，fs 读写）, **backtestService**（core 回测引擎）, **screeningService**（筛选存储+富化+查询）, **navCacheService**（净值缓存 + 覆盖度）, **researchService**（投研看板聚合））|
+| `service/src/services/` | 数据层与计算服务（fundService, marketService, pythonRunner, settingsService（SQLite）, **userDataService**（用户数据 CRUD）, **strategyStore**（策略记忆 = markdown 文件夹，fs 读写）, **scriptStore**（回测方案 = markdown 文件夹，代码在 ```js 块里，「上次运行」进 DB）, **backtestService**（core 回测引擎）, **screeningService**（筛选存储+富化+查询）, **navCacheService**（净值缓存 + 覆盖度）, **researchService**（投研看板聚合））|
 | `service/src/providers/` | ProviderChain implementations (stock-sdk, eastmoney, tencent, yahoo, binance)；海外标的真源 `globalIndexDefs.ts`；eastmoney 的涨跌家数/北向资金实现在 `eastmoney/marketBreadth.ts`、`eastmoney/marketNorthFlow.ts` |
 | `service/src/core/` | Infrastructure (logger, cache, errors, response, providerChain) |
 | `service/src/db/` | **SQLite 连接与迁移**（Node 内置 `node:sqlite`，零依赖）。用户数据/设置/缓存的唯一真源；文件路径由 `core/dbPaths.ts` 决定（`GOFUND_DB_PATH`，默认 `service/data/gofund.db`，测试用 `:memory:`）。迁移只追加不改，`schema_version` 记版本 |
 | `service/src/types/` | DTO interfaces (fund.ts, common.ts) |
 | `python/cli/` | Python CLI scripts (data_complete, fetch_fund) |
 | `python/cli/shared/` | Shared Python utilities (file_cache) |
-| `frontend/src/services/backtest/` | **回测的「取数/执行」胶水**（计算本体在 `packages/core`）：`runBacktestForFund.ts`（取 NAV + 调 core 引擎）、`runPortfolioBacktest.ts`、`dataBroker.ts`（向 service 要净值 + 限并发/每轮预算）、`runStrategyCode.ts` + `strategyWorker.ts`（Worker 两段调用 plan/run，5s 超时）、`scriptRun.ts`、`backtestTypes.ts`（兼容性转出 core）。持久化在 service SQLite（`/api/backtest-scripts`）；净值缓存在 service `nav_history` 表 |
+| `frontend/src/services/backtest/` | **回测的「取数/执行」胶水**（计算本体在 `packages/core`）：`runBacktestForFund.ts`（取 NAV + 调 core 引擎）、`runPortfolioBacktest.ts`、`dataBroker.ts`（向 service 要净值 + 限并发/每轮预算）、`runStrategyCode.ts` + `strategyWorker.ts`（Worker 两段调用 plan/run，5s 超时）、`scriptRun.ts`、`backtestTypes.ts`（兼容性转出 core）。方案代码落 markdown 文件夹（`scriptStore.ts`，`/api/backtest-scripts` 接口不变）、运行元数据落 `strategy_script_runs`；净值缓存在 service `nav_history` 表 |
 | `frontend/src/composables/useScreeningDb.ts` | 筛选的**薄 HTTP 客户端**（P3.3）：`syncFromServer`（/sync → 循环 /compute 富化到底）/ `getStatus` / `queryFunds` / `compute4433`，签名与迁移前一致；4433 算法已移到 `@gofund/core/screeningEnrich` |
 | `frontend/src/services/screeningRows.ts` | 沙箱 `screen()` 的基金池（`GET /api/screening/screen-rows`，进程内缓存 10min） |
 | `frontend/src/services/researchComputation.ts` | 投研看板聚合计算（市场统计/基金看板/ETF/板块/行业表现） |

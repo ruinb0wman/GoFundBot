@@ -6,6 +6,12 @@
  */
 import { getDb, transaction } from '../db/index.js';
 import { addStrategy, isStrategyDirConfigured, listStrategies, type StrategyInput } from './strategyStore.js';
+import {
+  createStrategyScript,
+  isScriptDirConfigured,
+  listStrategyScripts,
+  type StrategyScriptInput,
+} from './scriptStore.js';
 
 export type { StrategyInput, StrategyRecord } from './strategyStore.js';
 
@@ -27,26 +33,6 @@ export interface PositionInput {
   purchaseTime?: string | null;
   shares: number;
   cost: number;
-}
-
-export interface StrategyScriptRecord {
-  id: number;
-  name: string;
-  code: string;
-  source: 'manual' | 'ai';
-  createdAt: number;
-  updatedAt: number;
-  lastRunAt: number | null;
-  lastSummary: unknown | null;
-}
-
-export interface StrategyScriptInput {
-  name: string;
-  code: string;
-  source?: 'manual' | 'ai';
-  /** 仅导入时使用：保留「上次运行」信息。 */
-  lastRunAt?: number | null;
-  lastSummary?: unknown;
 }
 
 export interface WatchlistItem {
@@ -167,85 +153,20 @@ export function replaceAllPositions(rows: PositionInput[]): PositionRecord[] {
 export { addStrategy, listStrategies, removeStrategy, updateStrategy } from './strategyStore.js';
 
 // ── backtest scripts ─────────────────────────────────────────────────────────
+//
+// 回测方案也搬到了「设置里那个 markdown 文件夹」（实现见 `scriptStore.ts`），
+// 只有「上次运行」元数据留在 DB（`strategy_script_runs`，迁移 008）。
 
-function toScript(row: Row): StrategyScriptRecord {
-  return {
-    id: num(row.id),
-    name: String(row.name ?? ''),
-    code: String(row.code ?? ''),
-    source: (row.source === 'ai' ? 'ai' : 'manual') as StrategyScriptRecord['source'],
-    createdAt: num(row.created_at),
-    updatedAt: num(row.updated_at),
-    lastRunAt: row.last_run_at === null || row.last_run_at === undefined ? null : num(row.last_run_at),
-    lastSummary: parseJson(row.last_summary),
-  };
-}
-
-export function listStrategyScripts(): StrategyScriptRecord[] {
-  return getDb()
-    .prepare('SELECT * FROM strategy_scripts ORDER BY updated_at DESC')
-    .all()
-    .map((row) => toScript(row as Row));
-}
-
-export function getStrategyScript(id: number): StrategyScriptRecord | null {
-  const row = getDb().prepare('SELECT * FROM strategy_scripts WHERE id = ?').get(id) as Row | undefined;
-  return row ? toScript(row) : null;
-}
-
-export function createStrategyScript(input: StrategyScriptInput): StrategyScriptRecord {
-  const now = Date.now();
-  const name = String(input.name ?? '').trim() || '未命名方案';
-  const info = getDb()
-    .prepare(
-      `INSERT INTO strategy_scripts (name, code, source, created_at, updated_at, last_run_at, last_summary)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
-    )
-    .run(
-      name,
-      String(input.code ?? ''),
-      input.source ?? 'manual',
-      now,
-      now,
-      typeof input.lastRunAt === 'number' ? input.lastRunAt : null,
-      input.lastSummary === undefined || input.lastSummary === null ? null : JSON.stringify(input.lastSummary)
-    );
-  return {
-    id: Number(info.lastInsertRowid),
-    name,
-    code: String(input.code ?? ''),
-    source: input.source ?? 'manual',
-    createdAt: now,
-    updatedAt: now,
-    lastRunAt: typeof input.lastRunAt === 'number' ? input.lastRunAt : null,
-    lastSummary: input.lastSummary ?? null,
-  };
-}
-
-export function updateStrategyScript(id: number, patch: { name?: string; code?: string }): void {
-  const current = getDb().prepare('SELECT * FROM strategy_scripts WHERE id = ?').get(id) as Row | undefined;
-  if (!current) return;
-  const before = toScript(current);
-  getDb()
-    .prepare('UPDATE strategy_scripts SET name = ?, code = ?, updated_at = ? WHERE id = ?')
-    .run(
-      patch.name !== undefined ? String(patch.name).trim() || '未命名方案' : before.name,
-      patch.code !== undefined ? String(patch.code) : before.code,
-      Date.now(),
-      id
-    );
-}
-
-export function deleteStrategyScript(id: number): void {
-  getDb().prepare('DELETE FROM strategy_scripts WHERE id = ?').run(id);
-}
-
-export function recordScriptRun(id: number, summary: unknown): void {
-  const now = Date.now();
-  getDb()
-    .prepare('UPDATE strategy_scripts SET last_run_at = ?, last_summary = ?, updated_at = ? WHERE id = ?')
-    .run(now, JSON.stringify(summary ?? null), now, id);
-}
+export {
+  createStrategyScript,
+  deleteStrategyScript,
+  getStrategyScript,
+  isScriptDirConfigured,
+  listStrategyScripts,
+  recordScriptRun,
+  updateStrategyScript,
+} from './scriptStore.js';
+export type { StrategyScriptInput, StrategyScriptRecord } from './scriptStore.js';
 
 // ── watchlist ────────────────────────────────────────────────────────────────
 
@@ -396,7 +317,7 @@ export function importUserData(dump: UserDataDump): ImportSummary {
     if (dump.strategies?.length && isStrategyDirConfigured() && listStrategies().length === 0) {
       for (const row of dump.strategies) summary.strategies += addStrategy(row) ? 1 : 0;
     }
-    if (count('strategy_scripts') === 0 && dump.strategyScripts?.length) {
+    if (dump.strategyScripts?.length && isScriptDirConfigured() && listStrategyScripts().length === 0) {
       for (const row of dump.strategyScripts) summary.strategyScripts += createStrategyScript(row) ? 1 : 0;
     }
     if (count('watchlist') === 0 && dump.watchlist?.length) {

@@ -53,13 +53,16 @@ page / pi ──> service fundService ──> ProviderChain ──> （净值）
 ## 用户数据（自选 / 持仓 / 策略 / 回测方案）
 
 ```
-页面 / pi ──> /api/{watchlist,positions,backtest-scripts} ──> SQLite
-页面 / pi ──> /api/strategies ──> 设置里那个 markdown 文件夹（`service/src/services/strategyStore.ts`）
+页面 / pi ──> /api/{watchlist,positions} ──> SQLite
+页面 / pi ──> /api/strategies ──> 策略文件夹（`service/src/services/strategyStore.ts`）
+页面 / pi ──> /api/backtest-scripts ──> 方案文件夹（`service/src/services/scriptStore.ts`）+ 运行元数据 → SQLite
 ```
 
 - 策略记忆**不在 SQLite**：每条策略 = 文件夹里的一个 `.md`（frontmatter 存 `id`/`title`/`tags`/`active`/`source`/时间戳，正文 = 内容）。
   路径在 `/api/settings` 的 `strategy.dir`（未配置 = 列表空、写入 400）；删除是移到 `<目录>/.trash/`。
   SQLite `strategies` 表只在首次配置目录时被一次性导出成 md（之后不再读，表留着当备份）。
+- 回测方案同款：每条方案 = 方案文件夹里的一个 `.md`（frontmatter 存 `id`/`name`/`source`/时间戳，正文是 ```js 代码块）。
+  路径在 `/api/settings` 的 `script.dir`。**「上次运行」不写文件**（会让每次回测都脏一次 git diff），落 `strategy_script_runs` 表。
 
 - 前端 `db/{positions,strategyMemory,strategyScripts}.ts` 保留原导出签名、内部转发 HTTP。
 - 旧 Dexie 数据由 `db/migrateToServer.ts` 一次性导入（localStorage flag + 服务端幂等，成功才清本地）。
