@@ -38,6 +38,7 @@ from _template import run_script  # noqa: E402
 
 from cli.shared.file_cache import file_cache  # noqa: E402
 from cli.shared.legu_breadth import fetch_market_breadth  # noqa: E402
+from cli.shared.macro import fetch_macro_indicators  # noqa: E402
 from cli.shared.ths_board_cons import fetch_board_constituents  # noqa: E402
 from cli.shared.ths_concept_flow import fetch_concept_spot_df  # noqa: E402
 
@@ -485,6 +486,7 @@ def main():
             "money_flow",
             "breadth",
             "sector_cons",
+            "macro",
             "all",
         ],
         default="all",
@@ -524,6 +526,8 @@ def main():
         if not args.name:
             return {"error": "--name is required for --type sector_cons"}
         result["sector_cons"] = fetch_board_constituents(args.name)
+    if args.type == "macro":
+        result["macro"] = fetch_macro_indicators()
     return result
 
 

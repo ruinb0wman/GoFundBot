@@ -9,16 +9,17 @@
 | `GET /api/agent/tools` | 工具清单：`name` / `label` / `description` / `promptSnippet` / `readOnly` / JSON Schema |
 | `POST /api/agent/call` | `{ tool, args }` → 校验参数 → 执行 → 返回结果（超 30k 字符自动转「预览 + 缩小范围」提示） |
 
-- 工具定义都在 `service/src/agent/tools{Market,Fund,Watchlist,Compute}.ts`，参数用 **Zod** 写，清单由 `z.toJSONSchema()` 派生。
+- 工具定义都在 `service/src/agent/tools{Market,Macro,Fund,Watchlist,Compute}.ts`，参数用 **Zod** 写，清单由 `z.toJSONSchema()` 派生。
 - 处理器**直接调 service 内部函数**（不走 HTTP 自调用），所以口径与页面完全一致（同一份 core 引擎、同一份 SQLite 缓存）。
 - 语义：结构错误（未知工具 / 参数不合 Schema）→ `400`；取数失败 → `200` + `{ error }`；写/执行类 → 见下节的确认流程。
 - `/api/agent/*` 有自己的限流额度（**3000/15min**），不吃全局的 300/15min —— pi 一次分析会连着调十几个工具。
 
-当前 **60 个工具**（分组）：
+当前 **61 个工具**（分组）：
 
 | 组 | 工具 |
 |---|---|
 | 市场 | `get_market_indices` `get_index_kline` `get_index_valuation` `get_stock_kline` `get_hot_sectors` `get_concept_sectors` `get_sector_constituents` `get_north_flow` `get_market_breadth` `get_main_flow` `get_a_volume_7days` `get_gold_realtime` |
+| 宏观 | `get_macro_indicators` |
 | 基金 | `search_funds` `get_fund_detail` `get_fund_estimate` `get_fund_estimates` `get_fund_nav_history` `get_fund_holdings` `get_fund_managers` `get_flash_news` |
 | 自选 | `get_watchlist` `add_to_watchlist` `remove_from_watchlist` `save_watchlist_group` `delete_watchlist_group` `assign_watchlist_group` `reorder_watchlist` |
 | 告警 | `get_alerts` `save_alert` `delete_alert` `check_alerts` `get_market_anomaly` `save_anomaly_config` |

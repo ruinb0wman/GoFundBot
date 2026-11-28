@@ -6,6 +6,7 @@
 import { alertTools } from './toolsAlert.js'
 import { computeTools } from './toolsCompute.js'
 import { fundTools } from './toolsFund.js'
+import { macroTools } from './toolsMacro.js'
 import { marketTools } from './toolsMarket.js'
 import { portfolioTools } from './toolsPortfolio.js'
 import { positionTools } from './toolsPositions.js'
@@ -14,6 +15,7 @@ import { manifestItem, type AgentTool, type AgentToolManifestItem } from './type
 
 export const AGENT_TOOLS = [
   ...marketTools,
+  ...macroTools,
   ...fundTools,
   ...watchlistTools,
   ...alertTools,

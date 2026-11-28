@@ -109,8 +109,8 @@ export const STATIC_MANIFEST = {
     {
       "name": "get_index_valuation",
       "label": "获取指数估值",
-      "description": "获取指数的 PE 估值：当前加权滚动 PE(TTM)、当前值在该指数全部可得周频历史中的排名分位，以及机会/中位/危险值（= 窗口内 20/50/80 分位 PE）。只覆盖 A 股指数（sh000300 沪深300 / sz399001 深证成指 / sz399006 创业板指 / sh000688 科创50 / sh000905 中证500 / sh000852 中证1000 / sh000016 上证50 / sh000922 中证红利 等）；上证综指、中证A500、科创100、创业板50、深证100 以及海外/加密指数**没有数据**（data_status=unavailable，不要编）。同一个指数的 PE 因口径（加权/等权）能差 1–2 倍，不要与其他软件的数字直接对比；分位是历史排名，不是买卖信号。",
-      "promptSnippet": "get_index_valuation(index_code): 指数PE估值分位 + 20/50/80 分位值",
+      "description": "获取指数的估值：当前加权滚动 PE(TTM) 与它在全部可得周频历史中的排名分位、机会/中位/危险值（窗口内 20/50/80 分位 PE），以及 PB / ROE / 股息率 / 分红率（分红率 = 股息率 × PE；**ROE 是数据源的 PB/PE 恒等式，不是独立财报统计**）。只覆盖 A 股指数。**有数据**：sh000300 沪深300 / sz399001 深证成指 / sz399006 创业板指 / sh000688 科创50 / sh000905 中证500 / sh000852 中证1000 / sh000016 上证50 / sh000922 中证红利 / sh000015 上证红利 / sh000903 中证100；**没有数据**（data_status=unavailable，不要编，也别反复换代码试）：sh000001 上证综指、sh000510 中证A500、sh000698 科创100、sz399673 创业板50、sz399005 深证100、sz399295 科创创业50，以及全部海外/加密指数。跨源口径实测（沪深300 同一天）：PE 蛋卷 13.37 / 乐咕 12.60 / 中证官方 13.84，PB 1.3285 / 1.31 —— 换源差 6%~20%，不要与其他软件逐位对比。**分位高低与绝对估值可能严重脱节**（实测：上证红利分位 98.8% 而 PE 仅 9.48，上证50 分位 92.1% 而 PE 仅 12.05），分位只是相对自身十年历史的排名，不是「贵/便宜」的结论。",
+      "promptSnippet": "get_index_valuation(index_code): 指数 PE/PB/ROE/股息率 + PE 分位值",
       "readOnly": true,
       "parameters": {
         "type": "object",
@@ -240,6 +240,18 @@ export const STATIC_MANIFEST = {
             "type": "string"
           }
         },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_macro_indicators",
+      "label": "获取宏观月度指标",
+      "description": "获取 PPI / M1 / M2 的同比（%）最新值与近 13 个月序列，以及 M1−M2 剪刀差。全部是**同比不是环比**；月度数据通常滞后 1~2 个月，`as_of` 是 M1/M2 的数据月份（PPI 的月份看 `ppi_as_of`，两者发布节奏不完全同步），别念成「今天」。口径：M1 为新口径（含个人活期存款）；只有一个源（akshare → 统计局/东财），没有第二源可交叉校验，数字别与其他软件逐位对比。读法：PPI 是上游出厂价，同比为正 ≠ 内需回暖（出厂价回升也可能与需求无关）；M1−M2 为负说明资金没活化。data_status=unavailable 时不要编造数字。",
+      "promptSnippet": "get_macro_indicators(): PPI / M1 / M2 同比 + M1−M2 剪刀差",
+      "readOnly": true,
+      "parameters": {
+        "type": "object",
+        "properties": {},
         "additionalProperties": false
       }
     },
@@ -1915,7 +1927,7 @@ export const STATIC_MANIFEST = {
       }
     }
   ],
-  "count": 60,
+  "count": 61,
   "destructive": [
     "add_to_watchlist",
     "remove_from_watchlist",

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   fetchIndexPeHistory,
+  fetchIndexValuationMetrics,
   toDanjuanCode,
 } from '../../providers/danjuan/danjuanValuationClient.js';
 
@@ -92,5 +93,59 @@ describe('fetchIndexPeHistory', () => {
       .mockRejectedValueOnce(new Error('proxy blocked'));
 
     await expect(fetchIndexPeHistory('sh000300')).rejects.toThrow('direct blocked');
+  });
+});
+
+/** 真实 `/detail/SH000300` 响应的字段（数值取自 2026-11-26 实测）。 */
+const detailPayload = (data: unknown) => ({ data });
+
+const metrics = {
+  pe: 13.3732,
+  pb: 1.3285,
+  roe: 0.0993,
+  yeild: 0.0303,
+  ts: 1795622400000,
+};
+
+describe('fetchIndexValuationMetrics', () => {
+  beforeEach(() => {
+    fetchUrlMock.mockReset();
+  });
+
+  it('parses 蛋卷 detail and derives the payout ratio as 股息率 × PE', async () => {
+    fetchUrlMock.mockResolvedValue(detailPayload(metrics));
+
+    const result = await fetchIndexValuationMetrics('sh000300');
+
+    expect(result).toEqual({
+      ts: 1795622400000,
+      pb: 1.3285,
+      roe: 0.0993,
+      dividendYield: 0.0303,
+      payoutRatio: 0.0303 * 13.3732,
+    });
+    expect(fetchUrlMock.mock.calls[0][0]).toContain('/detail/SH000300');
+  });
+
+  it('returns null for an uncovered index (no data key)', async () => {
+    fetchUrlMock.mockResolvedValue({ result_code: 0 });
+    expect(await fetchIndexValuationMetrics('sh000001')).toBeNull();
+  });
+
+  it('returns null when any of pe/pb/roe/yeild is missing, instead of a half-baked number', async () => {
+    for (const field of ['pe', 'pb', 'roe', 'yeild', 'ts']) {
+      fetchUrlMock.mockResolvedValue(detailPayload({ ...metrics, [field]: null }));
+      expect(await fetchIndexValuationMetrics('sh000300')).toBeNull();
+    }
+  });
+
+  it('returns null for a non-positive PE (亏损指数算不出分红率)', async () => {
+    fetchUrlMock.mockResolvedValue(detailPayload({ ...metrics, pe: -5 }));
+    expect(await fetchIndexValuationMetrics('sh000300')).toBeNull();
+  });
+
+  it('returns null without any request for unsupported codes', async () => {
+    expect(await fetchIndexValuationMetrics('BTC')).toBeNull();
+    expect(fetchUrlMock).not.toHaveBeenCalled();
   });
 });

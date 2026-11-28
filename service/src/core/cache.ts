@@ -179,4 +179,6 @@ export const ttl = {
   goldHistory: 60 * 60 * 1000,
   marketAkshare: 30 * 1000,
   marketValuation: 6 * 60 * 60 * 1000,
+  // 月度数据，24h 只是为了避免重复 spawn python（python 侧 file_cache 也是 24h）
+  marketMacro: 24 * 60 * 60 * 1000,
 };

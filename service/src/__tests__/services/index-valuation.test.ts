@@ -8,19 +8,41 @@ vi.hoisted(() => {
 
 const mocks = vi.hoisted(() => ({
   fetchIndexPeHistory: vi.fn(),
+  fetchIndexValuationMetrics: vi.fn(),
 }));
 
 vi.mock('../../services/pythonRunner.js', () => ({ runPython: vi.fn() }));
 vi.mock('../../providers/danjuan/danjuanValuationClient.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../providers/danjuan/danjuanValuationClient.js')>();
   // 只替换取数；`toDanjuanCode` 保持真实实现（service 用它判断是否支持该代码）。
-  return { ...actual, fetchIndexPeHistory: mocks.fetchIndexPeHistory };
+  return {
+    ...actual,
+    fetchIndexPeHistory: mocks.fetchIndexPeHistory,
+    fetchIndexValuationMetrics: mocks.fetchIndexValuationMetrics,
+  };
 });
 
 const { getIndexValuation } = await import('../../services/valuationService.js');
 const { cache } = await import('../../core/cache.js');
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** 蛋卷 `/detail/SH000300` 的形状（2026-11-26 实测），日期比周频末点晚一天用于验证两个 as_of 是独立的。 */
+const sh300Metrics = {
+  ts: SH300_LAST_TS + DAY_MS,
+  pb: 1.3285,
+  roe: 0.0993,
+  // provider 层是 camelCase（`ValuationMetrics`），DTO 才是 snake_case
+  dividendYield: 0.0303,
+  payoutRatio: 0.0303 * 13.3732,
+};
+
+/** 默认：PE 序列正常、PB/ROE 也正常（大部分用例不关心 detail）。 */
+function stubSource(points = sh300Points(), detail: unknown = sh300Metrics) {
+  mocks.fetchIndexPeHistory.mockResolvedValue(points);
+  mocks.fetchIndexValuationMetrics.mockResolvedValue(detail);
+}
 
 /** 用真实 PE 序列 + 人为周频时间戳拼点（分位/分档只看 pe，日期只影响 as_of/window）。 */
 function sh300Points() {
@@ -34,13 +56,15 @@ function sh300Points() {
 describe('指数估值 getIndexValuation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // 默认 detail 取不到：不关心 PB/ROE 的用例不用重复声明。
+    mocks.fetchIndexValuationMetrics.mockResolvedValue(null);
     cache.delete('market:valuation:sh000300');
     cache.delete('market:valuation:sh000001');
     cache.delete('market:valuation:sh000688');
   });
 
   it('returns PE + percentile + 三档分位值（真实 516 点序列的黄金数字）', async () => {
-    mocks.fetchIndexPeHistory.mockResolvedValue(sh300Points());
+    stubSource();
 
     const result = await getIndexValuation('sh000300');
 
@@ -64,11 +88,31 @@ describe('指数估值 getIndexValuation', () => {
     });
     // as_of 按北京时间：数据源时间戳是北京 00:00，直接 toISOString 会退一天。
     expect(result.data.as_of).toBe('2026-10-22');
+    expect(result.data.metrics_as_of).toBe('2026-10-23');
+    expect(result.data.pb).toBeCloseTo(1.3285, 4);
+    expect(result.data.roe).toBeCloseTo(0.0993, 4);
+    expect(result.data.dividend_yield).toBeCloseTo(0.0303, 4);
+    expect(result.data.payout_ratio).toBeCloseTo(0.4052, 4);
+    expect(result.data.metrics_definition).toContain('ROE=PB/PE');
     expect(result.cached).toBe(false);
   });
 
+  it('keeps the PE percentile when the detail endpoint fails (PB/ROE 只是附加项)', async () => {
+    stubSource(sh300Points(), null);
+    mocks.fetchIndexValuationMetrics.mockRejectedValue(new Error('detail blocked'));
+
+    const result = await getIndexValuation('sh000300');
+
+    expect(result.data.data_status).toBe('available');
+    expect(result.data.pe).toBeCloseTo(12.7291, 4);
+    expect(result.data.pb).toBeNull();
+    expect(result.data.roe).toBeNull();
+    expect(result.data.payout_ratio).toBeNull();
+    expect(result.data.metrics_as_of).toBeNull();
+  });
+
   it('caches the result for 6h (second call does not hit the source)', async () => {
-    mocks.fetchIndexPeHistory.mockResolvedValue(sh300Points());
+    stubSource();
 
     await getIndexValuation('sh000300');
     const second = await getIndexValuation('sh000300');
@@ -79,7 +123,7 @@ describe('指数估值 getIndexValuation', () => {
   });
 
   it('reports unavailable for an uncovered index and does not cache it', async () => {
-    mocks.fetchIndexPeHistory.mockResolvedValue([]);
+    stubSource([], null);
 
     const first = await getIndexValuation('sh000001');
     const second = await getIndexValuation('sh000001');
@@ -112,7 +156,7 @@ describe('指数估值 getIndexValuation', () => {
   });
 
   it('normalizes dotted codes from the EastMoney style', async () => {
-    mocks.fetchIndexPeHistory.mockResolvedValue(sh300Points());
+    stubSource();
 
     const result = await getIndexValuation('1.000300');
 

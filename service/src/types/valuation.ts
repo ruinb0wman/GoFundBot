@@ -26,6 +26,18 @@ export interface IndexValuationDto {
     /** 窗口内 80% 分位值 */
     danger: number | null;
   };
+  /** 加权市净率（`metrics_as_of` 那天；与 `as_of` 可能不是同一天） */
+  pb: number | null;
+  /** 加权 ROE。数据源直接给，数值上等于 PB/PE —— 不是独立财报统计 */
+  roe: number | null;
+  /** 股息率（TTM） */
+  dividend_yield: number | null;
+  /** 分红率 = 股息率 × PE(TTM)，即「赚的钱有多少分给股东」 */
+  payout_ratio: number | null;
+  /** 上面四项的日期：周频 PE 末点（`as_of`）与它可能差几天 */
+  metrics_as_of: string | null;
+  /** 四项指标的口径说明（含「ROE 由 PB/PE 推出」这一条） */
+  metrics_definition: string;
   source: 'danjuan';
   /** 口径说明，前端原样展示（跨源不可比，见 docs/market-index-valuation.md） */
   definition: string;

@@ -3,7 +3,9 @@ import { logger } from '../core/logger.js';
 import { buildValuationBands } from '../../../packages/core/src/valuation.js';
 import {
   fetchIndexPeHistory,
+  fetchIndexValuationMetrics,
   toDanjuanCode,
+  type ValuationMetrics,
   type ValuationPoint,
 } from '../providers/danjuan/danjuanValuationClient.js';
 import { normalizeIndexSymbol } from './marketService.js';
@@ -14,13 +16,17 @@ import type { IndexValuationDto } from '../types/valuation.js';
  * 指数估值（PE 分位 + 机会/中位/危险值）。
  *
  * 设计与口径见 `.pi/plans/index-valuation-p1-plan.md`：
- * - 只用蛋卷一个源，不与乐咕/中证混用（等权 vs 加权差 1–2 倍，分位窗口也不同）；
+ * - 只用蛋卷一个源，不与乐咕/中证混用（同一天实测沪深300：蛋卷 PE 13.37 / 乐咕 12.60 /
+ *   中证官方 13.84，PB 1.3285 / 1.31 —— 差 6%~20%，跨源分位不可比）；
  * - 任何失败都返回 200 + `data_status: 'unavailable'`，且**不进缓存**
  *   （同 `getMarketBreadth`：一次瞬时失败不该被钉住 6 小时）。
+ * - PB/ROE/股息率来自同源的 `/detail` 端点，是**附加项**：它失败不影响 PE 分位。
  */
 
 const SOURCE = 'danjuan' as const;
 const DEFINITION = '加权滚动PE(TTM) · 20/50/80 分位';
+// ROE 是数据源的 PB/PE 恒等式，不是独立财报统计 —— 这一句必须跟着数字一起出去。
+const METRICS_DEFINITION = '加权PB/ROE/股息率(TTM) · ROE=PB/PE · 分红率=股息率×PE';
 
 // shortcut: 只支持蛋卷收录的 A 股指数（未覆盖时显示「暂无」）；要扩覆盖必须再接源并重新定义窗口口径。
 
@@ -42,6 +48,12 @@ function unavailable(code: string, error: string): ServiceResult<IndexValuationD
       pe: null,
       percentile: null,
       bands: { opportunity: null, median: null, danger: null },
+      pb: null,
+      roe: null,
+      dividend_yield: null,
+      payout_ratio: null,
+      metrics_as_of: null,
+      metrics_definition: METRICS_DEFINITION,
       source: SOURCE,
       definition: DEFINITION,
       window: null,
@@ -55,7 +67,11 @@ function unavailable(code: string, error: string): ServiceResult<IndexValuationD
   };
 }
 
-function buildDto(code: string, points: ValuationPoint[]): IndexValuationDto {
+function buildDto(
+  code: string,
+  points: ValuationPoint[],
+  metrics: ValuationMetrics | null,
+): IndexValuationDto {
   const series = points.map((point) => point.pe);
   const last = points[points.length - 1];
   const bands = buildValuationBands(series, last.pe);
@@ -73,6 +89,12 @@ function buildDto(code: string, points: ValuationPoint[]): IndexValuationDto {
       median: bands.median,
       danger: bands.danger,
     },
+    pb: metrics?.pb ?? null,
+    roe: metrics?.roe ?? null,
+    dividend_yield: metrics?.dividendYield ?? null,
+    payout_ratio: metrics?.payoutRatio ?? null,
+    metrics_as_of: metrics ? shanghaiDate(metrics.ts) : null,
+    metrics_definition: METRICS_DEFINITION,
     source: SOURCE,
     definition: DEFINITION,
     window: {
@@ -102,10 +124,14 @@ export async function getIndexValuation(symbol: string): Promise<ServiceResult<I
   }
 
   try {
-    const points = await fetchIndexPeHistory(code);
+    const [points, metrics] = await Promise.all([
+      fetchIndexPeHistory(code),
+      // PB/ROE 是附加项：取不到就只少这四个字段，不能让整张估值卡片降级。
+      fetchIndexValuationMetrics(code).catch(() => null),
+    ]);
     if (points.length === 0) return unavailable(code, '数据源未收录该指数');
 
-    const dto = buildDto(code, points);
+    const dto = buildDto(code, points, metrics);
     cache.set(keyOf(code), dto, ttl.marketValuation);
     return {
       data: dto,

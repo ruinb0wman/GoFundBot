@@ -10,11 +10,26 @@ import { fetchUrl } from '../../core/fetch.js';
  */
 
 const HISTORY_URL = 'https://danjuanfunds.com/djapi/index_eva/pe_history';
+const DETAIL_URL = 'https://danjuanfunds.com/djapi/index_eva/detail';
 
 export interface ValuationPoint {
   /** 北京时间 00:00 的毫秒时间戳 */
   ts: number;
   pe: number;
+}
+
+/** `/detail` 的快照（同一个 `index_eva` 家族，与 `pe_history` 同日更新但频率不同）。 */
+export interface ValuationMetrics {
+  /** 北京时间 00:00 的毫秒时间戳；由 service 统一格式化，见 `valuationService.shanghaiDate` */
+  ts: number;
+  /** 加权市净率 */
+  pb: number;
+  /** 加权 ROE。数据源直接给，数值上等于 PB/PE —— 不是独立财报统计 */
+  roe: number;
+  /** 股息率（TTM） */
+  dividendYield: number;
+  /** 分红率 = 股息率 × PE(TTM) */
+  payoutRatio: number;
 }
 
 interface PeHistoryResponse {
@@ -92,4 +107,30 @@ export async function fetchIndexPeHistory(symbol: string): Promise<ValuationPoin
   }
 
   return points.sort((a, b) => a.ts - b.ts);
+}
+
+/**
+ * 取 PB / ROE / 股息率快照。未收录时返回 `null`；`pe`/`pb`/`roe`/`yeild`/`ts`
+ * 缺任何一个也返回 `null` —— 少一项就算不出分红率，不给半截数字。
+ */
+export async function fetchIndexValuationMetrics(
+  symbol: string,
+): Promise<ValuationMetrics | null> {
+  const sourceCode = toDanjuanCode(symbol);
+  if (!sourceCode) return null;
+
+  const body = await danjuanGet<{ data?: Record<string, unknown> }>(`${DETAIL_URL}/${sourceCode}`);
+  const data = body?.data;
+  if (!data) return null;
+
+  const pe = toNumber(data.pe);
+  const pb = toNumber(data.pb);
+  const roe = toNumber(data.roe);
+  // 数据源字段名就是拼错的 `yeild`（不是 yield），别顺手改。
+  const dividendYield = toNumber(data.yeild);
+  const ts = toNumber(data.ts);
+  if (pe == null || pb == null || roe == null || dividendYield == null || ts == null) return null;
+  if (pe <= 0) return null;
+
+  return { ts, pb, roe, dividendYield, payoutRatio: dividendYield * pe };
 }

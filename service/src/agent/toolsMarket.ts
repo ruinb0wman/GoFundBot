@@ -146,11 +146,12 @@ export const marketTools = [
     name: 'get_index_valuation',
     label: '获取指数估值',
     description:
-      '获取指数的 PE 估值：当前加权滚动 PE(TTM)、当前值在该指数全部可得周频历史中的排名分位，以及机会/中位/危险值（= 窗口内 20/50/80 分位 PE）。'
-      + '只覆盖 A 股指数（sh000300 沪深300 / sz399001 深证成指 / sz399006 创业板指 / sh000688 科创50 / sh000905 中证500 / sh000852 中证1000 / sh000016 上证50 / sh000922 中证红利 等）；'
-      + '上证综指、中证A500、科创100、创业板50、深证100 以及海外/加密指数**没有数据**（data_status=unavailable，不要编）。'
-      + '同一个指数的 PE 因口径（加权/等权）能差 1–2 倍，不要与其他软件的数字直接对比；分位是历史排名，不是买卖信号。',
-    promptSnippet: 'get_index_valuation(index_code): 指数PE估值分位 + 20/50/80 分位值',
+      '获取指数的估值：当前加权滚动 PE(TTM) 与它在全部可得周频历史中的排名分位、机会/中位/危险值（窗口内 20/50/80 分位 PE），以及 PB / ROE / 股息率 / 分红率（分红率 = 股息率 × PE；**ROE 是数据源的 PB/PE 恒等式，不是独立财报统计**）。'
+      + '只覆盖 A 股指数。**有数据**：sh000300 沪深300 / sz399001 深证成指 / sz399006 创业板指 / sh000688 科创50 / sh000905 中证500 / sh000852 中证1000 / sh000016 上证50 / sh000922 中证红利 / sh000015 上证红利 / sh000903 中证100；'
+      + '**没有数据**（data_status=unavailable，不要编，也别反复换代码试）：sh000001 上证综指、sh000510 中证A500、sh000698 科创100、sz399673 创业板50、sz399005 深证100、sz399295 科创创业50，以及全部海外/加密指数。'
+      + '跨源口径实测（沪深300 同一天）：PE 蛋卷 13.37 / 乐咕 12.60 / 中证官方 13.84，PB 1.3285 / 1.31 —— 换源差 6%~20%，不要与其他软件逐位对比。'
+      + '**分位高低与绝对估值可能严重脱节**（实测：上证红利分位 98.8% 而 PE 仅 9.48，上证50 分位 92.1% 而 PE 仅 12.05），分位只是相对自身十年历史的排名，不是「贵/便宜」的结论。',
+    promptSnippet: 'get_index_valuation(index_code): 指数 PE/PB/ROE/股息率 + PE 分位值',
     params: z.object({
       index_code: z.string().describe('A 股指数代码：sh000300 / sz399006 / sh000688（也接受 000300）'),
     }),
@@ -169,11 +170,20 @@ export const marketTools = [
         notes.push('不要编造 PE 或分位；可以改用 get_index_kline 讲走势，但不要推测估值高低')
       } else {
         notes.push(`分位 = 当前 PE 在窗口内的排名（${String(d.definition)}），不是买卖信号，也不要与其他软件的 PE 直接对比`)
+        notes.push('分位是相对自身历史的排名，与绝对估值可能严重脱节（实测上证红利分位 98.8% 时 PE 仅 9.48）—— 分位高≠贵，分位低≠便宜')
+        if (d.pb == null) {
+          notes.push('PB/ROE/股息率这一组取数失败（PE 与分位不受影响），不要自己推，也不要当成「没有分红」')
+        } else {
+          notes.push(`${String(d.metrics_definition)}；四项指标的日期是 metrics_as_of，与周频 PE 的 as_of 可能差几天`)
+        }
       }
 
       // 4 位小数足够（页面只显示 2 位），顺手去掉 12.736999999999998 这类浮点噪声
       const round4 = (value: unknown): number | null =>
         typeof value === 'number' && Number.isFinite(value) ? +value.toFixed(4) : null
+      // 比率类给百分数：模型容易把 0.0993 读成「0.0993%」
+      const toPct = (value: unknown): number | null =>
+        typeof value === 'number' && Number.isFinite(value) ? +(value * 100).toFixed(2) : null
 
       return {
         data_status: dataStatus,
@@ -186,6 +196,11 @@ export const marketTools = [
         opportunity: round4(bands.opportunity),
         median: round4(bands.median),
         danger: round4(bands.danger),
+        pb: round4(d.pb),
+        roe_pct: toPct(d.roe),
+        dividend_yield_pct: toPct(d.dividend_yield),
+        payout_ratio_pct: toPct(d.payout_ratio),
+        metrics_as_of: d.metrics_as_of ?? null,
         window,
         source: d.source,
         definition: d.definition,

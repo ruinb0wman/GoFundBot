@@ -91,7 +91,7 @@ python/.venv/bin/python python/cli/check_file_length.py
 - **Rate limiting**: `express-rate-limit` (300/15min)；**`/api/agent/*` 例外**（3000/15min）—— pi 一次分析会连着调十几个工具。
 - **监听地址**: 默认 `127.0.0.1`（`HOST` 覆盖）。service 承载用户数据后不再默认暴露局域网。
 - **策略代码沙箱（3.4③，2026-10-07）**: `node:worker_threads`，与浏览器 Worker 同款全局遮蔽 + 5s 超时 `terminate()`。**不是硬沙箱**（动态 `import()` 关不掉，见 `sandbox/strategyWorker.ts` 说明），所以 `run_strategy_code` 属**执行类**工具，需确认令牌。
-- **pi 工具面（P4，2026-10-07；2026-10-08 加固 + 补全到 59 个，2026-10-22 加 `get_index_valuation` → 60 个）**: service 是工具契约唯一真源 —— `GET /api/agent/tools`（**60 个工具**：市场/基金/快讯 20 + 自选 7 + 告警 6 + 实时组合 9 + 回测 3 + 筛选 3 + 投研 1 + 用户数据 11）、`POST /api/agent/call`（Zod 校验 → 执行 → 截断 30k 字符）。写/执行类（共 25 个：自选 6 + 告警 3 + 实时组合 8 + 持仓 3 + 策略/方案 4 + 代码回测 1）第一次只回 `CONFIRM_REQUIRED` + 令牌，参数一致才能落库（`agent/confirm.ts`）。扩展端不再抄任何映射。静态清单用 `bun run gen:tools` 重新生成。
+- **pi 工具面（P4，2026-10-07；2026-10-08 加固 + 补全到 59 个，2026-10-22 加 `get_index_valuation` → 60 个，2026-11-27 加 `get_macro_indicators` → 61 个）**: service 是工具契约唯一真源 —— `GET /api/agent/tools`（**61 个工具**：市场/基金/快讯 20 + 宏观 1 + 自选 7 + 告警 6 + 实时组合 9 + 回测 3 + 筛选 3 + 投研 1 + 用户数据 11）、`POST /api/agent/call`（Zod 校验 → 执行 → 截断 30k 字符）。写/执行类（共 25 个：自选 6 + 告警 3 + 实时组合 8 + 持仓 3 + 策略/方案 4 + 代码回测 1）第一次只回 `CONFIRM_REQUIRED` + 令牌，参数一致才能落库（`agent/confirm.ts`）。扩展端不再抄任何映射。静态清单用 `bun run gen:tools` 重新生成。
 - **策略记忆 = markdown 文件夹（2026-10-30）**: `/api/strategies` 仍然照旧，但存储层换成了 `strategyStore.ts` —— 每条策略一个 `.md`，
   frontmatter 存 `id/title/tags/active/source/时间戳`、正文就是内容。`id` 才是标识，**文件名随意**（改标题不重命名）；
   普通 md 丢进去也能读（`title` 取首个 `# `，缺 `id` 时读时补写，未知 frontmatter 键保留）；写入是临时文件 + `rename` 原子替换；删除移到 `<目录>/.trash/`。
@@ -160,10 +160,10 @@ python/.venv/bin/python python/cli/check_file_length.py
 | `frontend/src/stores/` | Pinia stores (watchlistStore 内部走 `/api/watchlist`) |
 | `frontend/src/services/` | API client（api.ts 基于 httpClient 环境路由、portfolioApi.ts、docLink.ts） |
 | `docs/` | VitePress 文档站（`docs/.vitepress/config.ts` 导航/侧边栏配置） |
-| `service/src/agent/` | **工具注册表（工具契约的唯一真源）**：`tools.ts`（清单组装）+ `toolsMarket/toolsFund/toolsWatchlist/toolsAlert/toolsPortfolio/toolsPositions/toolsCompute.ts`（60 个工具，Zod 参数 + 直接调 service 内部函数）+ `fundLookup.ts`（按代码补名称）+ `confirm.ts`（写操作确认令牌）。参数用 **Zod**，`z.toJSONSchema()` 派生成 pi/OpenAI 的 JSON Schema |
+| `service/src/agent/` | **工具注册表（工具契约的唯一真源）**：`tools.ts`（清单组装）+ `toolsMarket/toolsMacro/toolsFund/toolsWatchlist/toolsAlert/toolsPortfolio/toolsPositions/toolsCompute.ts`（61 个工具，Zod 参数 + 直接调 service 内部函数）+ `fundLookup.ts`（按代码补名称）+ `confirm.ts`（写操作确认令牌）。参数用 **Zod**，`z.toJSONSchema()` 派生成 pi/OpenAI 的 JSON Schema |
 | `service/src/routes/agent.routes.ts` | `GET /api/agent/tools`（清单）、`POST /api/agent/call`（校验 + 执行 + 结果截断 + 写操作确认门） |
 | `service/src/sandbox/` | **策略代码沙箱（Node）**：`strategyWorker.ts`（worker 入口，抹掉宿主全局）+ `runStrategyCode.ts`（宿主：plan → 取净值 → portfolio，5s 超时 `terminate()`）。隔离是 **best-effort**：`new Function` 里关不掉动态 `import()`（浏览器里是语法错误，Node 不是）→ 真正边界是「用户确认令牌」。worker 文件后缀按当前模块推断（dev `.ts` / dist `.js`） |
-| `.pi/extensions/gofund/` | **pi 通用桥**（不再定义具体工具）：启动时拉 `/api/agent/tools`（**60 个工具**）逐个 `registerTool`；服务离线 → 用 `tools.manifest.ts`（`bun run gen:tools` 生成）；都没有 → 只注册 `gofund_call(tool, args)`。配套 skill `.pi/skills/gofund-data/SKILL.md` |
+| `.pi/extensions/gofund/` | **pi 通用桥**（不再定义具体工具）：启动时拉 `/api/agent/tools`（**61 个工具**）逐个 `registerTool`；服务离线 → 用 `tools.manifest.ts`（`bun run gen:tools` 生成）；都没有 → 只注册 `gofund_call(tool, args)`。配套 skill `.pi/skills/gofund-data/SKILL.md` |
 | `.pi/skills/gofund-strategy/SKILL.md` | 策略读写工作流（`list_strategies` / `save_strategy` + 确认门），以及「给用户看页面就调 bow 的 `browser_*`」 |
 | `packages/core/` | **共享计算内核 `@gofund/core`**（纯 TS，仅依赖 decimal.js）：回测引擎、组合引擎、策略沙箱、CPython 兼容、风险指标（`computeRiskMetricsLocal`）、行业分类、投研聚合。**前端与 service 同源同值**（前端走 vite alias/vitest alias 直连 src；service 用相对路径引 `packages/core/src`，不做 dist）；core 内相对 import 必须带 `.js` 后缀。黄金 fixtures 两侧各跑一次（`frontend/src/__tests__` + `service/src/__tests__/services/core-golden.test.ts`）。见 `packages/core/README.md` |
 | `~/Workspace/ui`（**仓外**） | **跨项目 UI 库 `@ruinb0w/ui`** — 2026-10-24 从本仓 `packages/ui` 迁出，与 bow / exp1 共用同一套视觉尺度、四套语义主题、三档密度；VitePress 文档站（组件页内是真实可交互组件）+ `AI.md` / `ai/manifest.json` 给 AI 读。frontend 经 vite/tsconfig 别名直连 `../../ui/src/index.ts`（`@ruinb0w/ui` 单一名字），开发 HMR 与构建均从源；`file:../../ui` 仅为依赖声明。规范见该仓 `DESIGN.md` |
@@ -406,10 +406,28 @@ secid 写进 `globalIndexDefs.ts`（`DJI` ↔ `100.DJIA`）。**注意它的字�
 - 分位算法在 `packages/core/src/valuation.ts`（`count(pe<当前)/n`，并列不取中点；分档值用线性插值 = PERCENTILE.INC）。
   蛋卷自带 `pe_percentile` 是它内部日频算的（0.498），我们按周频复现 0.496 —— 差 0.2pp 属正常，别当成 bug。
 - **时间戳按北京时间格式化**：`ts` 是北京 00:00（UTC 前一天 16:00），直接 `toISOString()` 会退一天（与快讯那个 8 小时坑同源）。
-- **未覆盖**（显示「暂无估值数据」）：`sh000001 上证指数`、`sh000510 中证A500`、`sh000698 科创100`、`sz399673 创业板50`、`sz399005 深证100`。
+- **未覆盖**（显示「暂无估值数据」）：`sh000001 上证指数`、`sh000510 中证A500`、`sh000698 科创100`、`sz399673 创业板50`、`sz399005 深证100`、`sz399295 科创创业50`。
   **不要**拿乐咕「沪市平均市盈率 15.94」冒充上证指数（中证官方 14.93，历史分位完全不同）。
+  **已覆盖但容易被漏记**：`sh000015 上证红利`、`sh000903 中证100`（2026-11-27 扫 15 个代码时实测有数据）。蛋卷到底收录多少个（旧注释说 63 个）没扫完，**别凭印象断定某只「没数据」**，先请求一次。
 - 降级：任何失败都是 `200 + data_status: 'unavailable'`，且 **`unavailable` 不进缓存**（成功缓存 6h）。日志关键字 `index valuation unavailable`。
 - 回归测试：`service/src/__tests__/{core/valuation,providers/danjuan-valuation,services/index-valuation}.test.ts` + `frontend/src/__tests__/components/IndexValuation.test.ts`；黄金数字钉在 `service/src/__tests__/fixtures/danjuan-pe.ts`（516 个真实周频 PE）。详见 `docs/market-index-valuation.md`。
+- **2026-11-27 加 PB/ROE/股息率/分红率**：同源另一个端点 `/djapi/index_eva/detail/<SH000300>`（0.3s，匿名可用，`/percent` 才要登录）一次给 `pe/pb/roe/yeild`。`ROE` 就是 `PB/PE` 的恒等式（不是独立财报统计），`分红率 = 股息率 × PE`（沪深300 实测 3.03%×13.37 = 40.5%）。
+  - **这几项是附加项**：detail 挂了只让 4 个字段变 null，PE 分位不受影响（`Promise.all` 里单独 `.catch(() => null)`）。
+  - **`metrics_as_of` ≠ `as_of`**：PE 序列是周频、detail 是日更，两者可能差几天 —— DTO 故意给两个日期字段，别合成一个。
+  - 跨源口径实测（沪深300 同一天）：PE 蛋卷 13.37 / 乐咕 12.60 / 中证官方 13.84，PB 1.3285 / 1.31 —— 差 6%~20%，所以仍坚持单一源，不混用。乐咕（`stock_index_pe_lg`/`stock_index_pb_lg`）是**月频 260 行 ≈ 21 年**且多两套口径（等权/中位数），只能做长窗口对照，不做分位。
+  - 全A **没有加权** ROE：`stock_a_all_pb`/`stock_a_ttm_lyr` 只给等权与中位数，加权全A 无免费源（拼 300/500/1000 是三个不同总体，不是全A）。
+  - **分位 ≠ 贵贱**（2026-11-27 实测）：上证红利分位 98.8% 而 PE 仅 9.48、上证50 分位 92.1% 而 PE 仅 12.05、创业板指分位 5.8%。分位只是相对自身 10 年历史的排名，红利/价值类因盈利增长慢，PE 上升会把分位推到极值而绝对值仍很低。工具 note 已带这句警告，改描述时别删。
+
+### 宏观月度指标（2026-11-27 新增）
+
+`GET /api/agent/tools` 里的 `get_macro_indicators`（无 HTTP 路由，只给 pi 用）：PPI / M1 / M2 同比 + `M1−M2` 剪刀差 + 近 13 个月序列。
+
+- 链路：`agent/toolsMacro.ts` → `services/macroService.ts` → `runPython data_complete.py --type macro` → akshare（`macro_china_ppi` + `macro_china_money_supply`，各 0.3s）。
+- 缓存：python 侧 `file_cache` 24h，service 再挡 24h（`ttl.marketMacro`，月度数据不需要更短）；**`unavailable` 不进缓存**（同 breadth）。`runPython` 显式传 `timeoutMs: 15_000`（接口正常 0.3s，默认 30s 只会让卡住变缺点）。
+- **DTO 有两个月份**：`as_of` 是 M1/M2 的、`ppi_as_of` 是 PPI 的。两者发布节奏不严格同步，别合并成一个字段（合并后 PPI 会被标成别的月份）。`m1_m2_gap: null` 表示两列不同期，**不是 0**。
+- **三个实测坑**：① `macro_china_ppi()` 是**新→旧**（首行最新），而 `macro_china_ppi_yearly()` 停在 2025-09 且末行 NaN —— 用错会拿到十年前的数；② `macro_china_money_supply()` 的同比列名带括号和 `-`，**按位置取会取成「数量(亿元)」**；③ 取不到要 `raise` 不能 `return {}`，否则 `file_cache` 把「没有宏观数据」钉住 24h（板块那边踩过同一个坑）。
+- 单源，没有交叉校验：口径只有统计局/东财一套，同比不是环比，M1 是新口径。
+- 2026-10 实测：PPI 同比 +5.7（连续 13 个月回升、2026-03 转正）、M1 +4.4、M2 +7.1、剪刀差 −2.7pp —— **PPI 同比为正 ≠ 内需回暖**，出厂价回升也可能与需求无关，别直接这么读。
 
 ### 快讯 (flash news)
 
