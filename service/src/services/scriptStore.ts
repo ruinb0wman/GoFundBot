@@ -102,13 +102,60 @@ function fenceFor(code: string): string {
   return '`'.repeat(Math.max(3, longest + 1));
 }
 
-/** 去掉正文外层围栏；裸代码（用户手写的无围栏 md）原样返回。 */
+/** 正文里第一个围栏块的位置（起始行 / 闭合行 / 围栏串）；找不到返回 null。 */
+function findFence(lines: string[]): { open: number; close: number; fence: string } | null {
+  const strip = lines.map((line) => line.trim());
+  const open = strip.findIndex((line) => FENCE_LINE.test(line));
+  if (open === -1) return null;
+  const fence = strip[open].match(/^`+/)![0];
+  for (let i = open + 1; i < lines.length; i += 1) {
+    if (strip[i] === fence) return { open, close: i, fence };
+  }
+  return null;
+}
+
+/**
+ * 取正文里那个代码块；**不要求围栏在第 0 行**（`# 标题` + 说明 + 代码块是手写 md 的自然写法）。
+ * 一个围栏块都没有（裸代码 md）时整篇正文就是代码。
+ */
 function unwrapCode(body: string): string {
   const lines = body.trim().split('\n');
-  if (lines.length < 2 || !FENCE_LINE.test(lines[0].trim())) return body.trim();
-  const fence = lines[0].trim().match(/^`+/)![0];
-  if (lines[lines.length - 1].trim() !== fence) return body.trim();
-  return lines.slice(1, -1).join('\n').trim();
+  const found = findFence(lines);
+  if (!found) return body.trim();
+  return lines.slice(found.open + 1, found.close).join('\n').trim();
+}
+
+/** 改已有文件：只替换代码块、只改写 frontmatter 里已知的键，散文与未知键原样留着。 */
+function patchFile(raw: string, meta: Meta, code: string): string {
+  const { text, body } = splitFrontmatter(raw);
+
+  const kept: string[] = [];
+  const seen = new Set<string>();
+  for (const line of (text ?? '').split('\n')) {
+    if (!line.trim()) continue;
+    const pair = /^([A-Za-z0-9_-]+)\s*:\s*(.*)$/.exec(line);
+    if (pair && KNOWN_KEYS.includes(pair[1])) {
+      if (meta[pair[1]] === undefined) continue;
+      kept.push(`${pair[1]}: ${renderScalar(meta[pair[1]])}`);
+      seen.add(pair[1]);
+    } else {
+      kept.push(line); // 未知键 / 非键行一律保留
+    }
+  }
+  for (const key of KNOWN_KEYS) {
+    if (meta[key] !== undefined && !seen.has(key)) kept.push(`${key}: ${renderScalar(meta[key])}`);
+  }
+
+  const fence = fenceFor(code);
+  const block = [`${fence}js`, code.trim(), fence];
+  const lines = body.replace(/^\n+/, '').split('\n');
+  const found = findFence(lines);
+  const nextBody =
+    found === null
+      ? [...(body.trim() ? [...lines, ''] : []), ...block].join('\n')
+      : [...lines.slice(0, found.open), ...block, ...lines.slice(found.close + 1)].join('\n');
+
+  return `---\n${kept.join('\n')}\n---\n\n${nextBody.trim()}\n`;
 }
 
 function renderFile(meta: Meta, code: string): string {
@@ -125,6 +172,8 @@ interface Entry {
   name: string;
   meta: Meta;
   rec: StrategyScriptRecord;
+  /** 原文，更新时用来原地替换代码块、保住散文。 */
+  raw: string;
 }
 
 function requireDir(): string {
@@ -161,7 +210,7 @@ function firstHeading(body: string): string | null {
   return match ? match[1].trim() : null;
 }
 
-function writeRecord(dir: string, name: string, rec: StrategyScriptRecord, extra: Meta): void {
+function writeRecord(dir: string, name: string, rec: StrategyScriptRecord, extra: Meta, raw?: string): void {
   const meta: Meta = {
     ...extra,
     id: rec.id,
@@ -172,7 +221,7 @@ function writeRecord(dir: string, name: string, rec: StrategyScriptRecord, extra
   };
   const target = join(dir, name);
   const temp = `${target}.tmp-${process.pid}`;
-  writeFileSync(temp, renderFile(meta, rec.code), 'utf8');
+  writeFileSync(temp, raw === undefined ? renderFile(meta, rec.code) : patchFile(raw, meta, rec.code), 'utf8');
   renameSync(temp, target);
 }
 
@@ -202,7 +251,7 @@ function assignIds(dir: string, entries: Entry[]): void {
     seen.add(max);
     const rec = { ...entry.rec, id: max };
     try {
-      writeRecord(dir, entry.name, rec, entry.meta);
+      writeRecord(dir, entry.name, rec, entry.meta, entry.raw);
     } catch (error) {
       logger.warn('script file not writable; id will be reassigned next read', {
         file: entry.name,
@@ -231,6 +280,7 @@ function readEntries(dir: string): Entry[] {
     entries.push({
       name,
       meta,
+      raw,
       rec: {
         id: Number(meta.id) > 0 ? Math.floor(Number(meta.id)) : 0,
         name: String(meta.name ?? '').trim() || firstHeading(body) || name.replace(MARKDOWN, ''),
@@ -325,7 +375,7 @@ export function updateStrategyScript(id: number, patch: { name?: string; code?: 
     code: patch.code !== undefined ? String(patch.code) : before.code,
     updatedAt: Date.now(),
   };
-  writeRecord(dir, found.name, next, found.meta);
+  writeRecord(dir, found.name, next, found.meta, found.raw);
 }
 
 export function deleteStrategyScript(id: number): void {

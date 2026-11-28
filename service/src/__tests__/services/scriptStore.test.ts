@@ -56,8 +56,7 @@ describe('scriptStore (markdown folder)', () => {
     expect(raw).toContain('````js');
   });
 
-  it('reads a bare markdown file (no frontmatter, no fence) as code and renames nothing on update', async () => {
-    const { store, dir } = await freshModules();
+  it('reads a bare markdown file (no frontmatter, no fence) as code and renames nothing on update', async () => {    const { store, dir } = await freshModules();
     writeFileSync(join(dir, '手写方案.md'), 'function onDay(s) { return { sellAll: true } }\n', 'utf8');
 
     const [script] = store.listStrategyScripts();
@@ -69,6 +68,39 @@ describe('scriptStore (markdown folder)', () => {
     store.updateStrategyScript(script.id, { name: '改名不改文件' });
     expect(readdirSync(dir)).toEqual(['手写方案.md']);
     expect(store.getStrategyScript(script.id)?.name).toBe('改名不改文件');
+  });
+
+  it('finds the code block anywhere in the body (标题 + 说明 + 代码块)', async () => {
+    const { store, dir } = await freshModules();
+    writeFileSync(
+      join(dir, '手写带标题.md'),
+      '# 我的方案\n\n先说明一下思路：每月定投。\n\n```js\nfunction onDay(s) { return { buy: [] } }\n```\n',
+      'utf8'
+    );
+
+    const [script] = store.listStrategyScripts();
+    expect(script.name).toBe('我的方案');
+    // 标题和说明不能混进代码里（否则运行时是语法错误）
+    expect(script.code).toBe('function onDay(s) { return { buy: [] } }');
+  });
+
+  it('keeps the prose when the app updates a hand-written file', async () => {
+    const { store, dir } = await freshModules();
+    writeFileSync(
+      join(dir, '带散文.md'),
+      '# 我的方案\n\n思路说明。\n\n```js\nfunction onDay(s) { return { buy: [] } }\n```\n',
+      'utf8'
+    );
+
+    const [script] = store.listStrategyScripts();
+    store.updateStrategyScript(script.id, { name: '改过的名字', code: 'function onDay(s) { return {} }' });
+
+    const raw = readFileSync(join(dir, '带散文.md'), 'utf8');
+    expect(raw).toContain('# 我的方案');
+    expect(raw).toContain('思路说明。');
+    expect(raw).toContain('name: 改过的名字');
+    expect(raw).toContain('function onDay(s) { return {} }');
+    expect(raw).not.toContain('return { buy: [] }');
   });
 
   it('moves deletes to .trash and drops the run metadata', async () => {
