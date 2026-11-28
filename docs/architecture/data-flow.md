@@ -65,7 +65,10 @@ page / pi ──> service fundService ──> ProviderChain ──> （净值）
   `title` 沿用知识库（OpenKnowledge 页面）的写法；`origin`（ai/manual）刻意避开知识库自己的 `source`
   —— 那里是「从哪个旧笔记迁来的路径」，覆盖掉就等于毁掉它的迁移元数据。其余键（`description`/`tags`/`migrated`…）原样保留。
   路径在 `/api/settings` 的 `script.dir`。**「上次运行」不写文件**（会让每次回测都脏一次 git diff），落 `strategy_script_runs` 表。
-  `.` 开头（隐藏/回收站）与 `_` 开头（模板/草稿）的 md 不当作方案，所以文件夹里可以放一份 `_模板.md`。
+  `.` 开头（隐藏/回收站）与 `_` 开头（草稿）的 md 不当作方案。
+  **方案骨架不放在这个文件夹里**：文件夹在 OpenKnowledge 库内时用 OK 的模板体系
+  （`<领域>/.ok/templates/<slug>.md` + 文件夹 `.ok/frontmatter.yml`，模板沿目录树继承），
+  本机是 `@trading/.ok/templates/backtest-script.md`。
 
 - 前端 `db/{positions,strategyMemory,strategyScripts}.ts` 保留原导出签名、内部转发 HTTP。
 - 旧 Dexie 数据由 `db/migrateToServer.ts` 一次性导入（localStorage flag + 服务端幂等，成功才清本地）。
