@@ -70,8 +70,7 @@ describe('scriptStore (markdown folder)', () => {
     expect(store.getStrategyScript(script.id)?.name).toBe('改名不改文件');
   });
 
-  it('finds the code block anywhere in the body (标题 + 说明 + 代码块)', async () => {
-    const { store, dir } = await freshModules();
+  it('finds the code block anywhere in the body (标题 + 说明 + 代码块)', async () => {    const { store, dir } = await freshModules();
     writeFileSync(
       join(dir, '手写带标题.md'),
       '# 我的方案\n\n先说明一下思路：每月定投。\n\n```js\nfunction onDay(s) { return { buy: [] } }\n```\n',
@@ -101,6 +100,18 @@ describe('scriptStore (markdown folder)', () => {
     expect(raw).toContain('name: 改过的名字');
     expect(raw).toContain('function onDay(s) { return {} }');
     expect(raw).not.toContain('return { buy: [] }');
+  });
+
+  it('accepts any fence flavour: info string 带参数、波浪线、无语言', async () => {
+    const { store, dir } = await freshModules();
+    writeFileSync(join(dir, 'a.md'), '```js title="示例"\nCODE_A\n```\n', 'utf8');
+    writeFileSync(join(dir, 'b.md'), '~~~js\nCODE_B\n~~~\n', 'utf8');
+    writeFileSync(join(dir, 'c.md'), '```\nCODE_C\n```\n', 'utf8');
+
+    const code = Object.fromEntries(store.listStrategyScripts().map((s) => [s.name, s.code]));
+    expect(code.a).toBe('CODE_A');
+    expect(code.b).toBe('CODE_B');
+    expect(code.c).toBe('CODE_C');
   });
 
   it('moves deletes to .trash and drops the run metadata', async () => {

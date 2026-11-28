@@ -43,7 +43,8 @@ type Meta = Record<string, unknown>;
 
 const KNOWN_KEYS = ['id', 'name', 'source', 'createdAt', 'updatedAt'];
 const MARKDOWN = /\.md$/i;
-const FENCE_LINE = /^`{3,}[A-Za-z0-9_+-]*$/;
+// 反引号或波浪线围栏，后面允许任意 info string（```js / ```js title="x" / ~~~js 都算）
+const FENCE_LINE = /^(`{3,}|~{3,})[^`~]*$/;
 
 // ── frontmatter（与 strategyStore 同一套极简 YAML 子集）────────────────────────
 
@@ -107,7 +108,7 @@ function findFence(lines: string[]): { open: number; close: number; fence: strin
   const strip = lines.map((line) => line.trim());
   const open = strip.findIndex((line) => FENCE_LINE.test(line));
   if (open === -1) return null;
-  const fence = strip[open].match(/^`+/)![0];
+  const fence = strip[open].match(/^[`~]+/)![0];
   for (let i = open + 1; i < lines.length; i += 1) {
     if (strip[i] === fence) return { open, close: i, fence };
   }
