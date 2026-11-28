@@ -69,8 +69,10 @@
 }
 
 /* ── 移动端触摸适配（vxe 表格横向滚动） ── */
+/* button 不在此列：UI 库控件的移动尺寸由 density token 管（touch 档 --control-h-sm=36px），
+ * 全局 min-height 只改高度不改内距，会把 circle small 按钮压成 28×44 的椭圆。 */
 @media (max-width: 768px) {
-  button, a, .clickable, input, select, textarea {
+  a, .clickable, input, select, textarea {
     min-height: 44px;
   }
 

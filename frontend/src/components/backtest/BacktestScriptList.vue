@@ -37,7 +37,12 @@
           <span v-if="script.source === 'ai'" class="ai-badge">AI</span>
         </div>
         <div class="item-foot">
-          <span>{{ script.lastRunAt ? `上次运行 ${formatTime(script.lastRunAt)}` : '尚未运行' }}</span>
+          <div class="item-meta">
+            <span>{{ script.lastRunAt ? `上次运行 ${formatTime(script.lastRunAt)}` : '尚未运行' }}</span>
+            <span v-if="script.lastSummary">
+              {{ `收益 ${formatPct(script.lastSummary.return_rate)} · 回撤 ${script.lastSummary.max_drawdown}%` }}
+            </span>
+          </div>
           <div class="item-actions" @click.stop>
             <RButton circle size="small" title="复制" @click="$emit('duplicate', script.id as number)">
               <RLucideIcon name="Copy" :size="12" />
@@ -59,9 +64,6 @@
               <RButton size="small" text @click="confirmDeleteId = null">{{ '取消' }}</RButton>
             </template>
           </div>
-        </div>
-        <div v-if="script.lastSummary" class="item-summary">
-          {{ `收益 ${formatPct(script.lastSummary.return_rate)} · 回撤 ${script.lastSummary.max_drawdown}%` }}
         </div>
       </div>
     </div>
@@ -237,24 +239,32 @@ function formatPct(value: number): string {
   color: var(--color-primary);
 }
 
-.item-foot,
-.item-summary {
-  margin-top: 4px;
-  font-size: 11px;
-  color: var(--text-secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .item-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+/* 时间与收益各占一行（共约 32px，比 28px 的按钮高），按钮作为兄弟在右侧居中，不再决定行高 */
+.item-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.item-meta span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .item-actions {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 4px;
