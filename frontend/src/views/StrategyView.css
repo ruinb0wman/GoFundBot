@@ -2,7 +2,8 @@
   padding: 16px;
   max-width: 1280px;
   margin: 0 auto;
-  height: calc(100vh - 120px);
+  /* 填满壳层给的高度（.content-area 已定高），不再用 100vh-120 猜 —— 猜少了下面空一截 */
+  height: 100%;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -421,25 +422,13 @@
 }
 
 @media (max-width: 900px) {
-  .strategy-page {
-    height: auto;
-  }
-
+  /* 单列堆叠：策略记忆面板仍然吃掉剩下的全部高度（去掉原来的 max-height: 420px + height: auto，
+   * 那两条会让卡片下面空一大块） */
   .page-body {
     grid-template-columns: 1fr;
   }
 
-  .memory-panel {
-    max-height: 420px;
-  }
-
   .chat-panel-wrap {
     height: 560px;
-  }
-}
-
-@media (max-width: 768px) {
-  .strategy-page {
-    padding-bottom: 72px;
   }
 }

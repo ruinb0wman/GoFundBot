@@ -105,7 +105,9 @@ function onTemplateChange(event: Event) {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  height: calc(100vh - 140px);
+  /* 高度由壳层给（.content-area 已定高），页面本身不滚 —— 原来用 100vh-140 猜，猜出来的高度和真实壳层差十几像素，
+   * 于是「装满视口」的页面反而多出一条细滚动条。 */
+  height: 100%;
   min-height: 560px;
 }
 
@@ -246,12 +248,9 @@ function onTemplateChange(event: Event) {
   .workspace-top {
     grid-template-columns: minmax(0, 1fr);
   }
-  /* 工作台占满「视口 - 头部 - 底栏」，页面本身不滚（否则整页一滚，搜索行和底栏就离开屏幕遮挡内容）。
-   * 两个高度变量在 App.css 的 ≤768 块里定，改头部/底栏时要同步。 */
+  /* 工作台占满壳层给的高度，页面本身不滚（否则整页一滚，搜索行和底栏就离开屏幕遮挡内容）。
+   * 高度来自 .content-area（App.css 的 .main-layout: flex 1），不再自己算 100dvh。 */
   .backtest-workspace {
-    height: calc(
-      100dvh - var(--app-header-h, 0px) - var(--app-tabbar-h, 0px) - 24px - env(safe-area-inset-bottom, 0px)
-    );
     min-height: 0;
   }
   /* 方案列表按内容定高（最多 40%），剩下的给编辑器；两边各自内部滚 */

@@ -60,9 +60,11 @@
 .dashboard-right .sector-item { padding: 7px 10px; }
 .dashboard-right .filter-panel, .dashboard-right .overview-bar { flex-shrink: 0; margin-bottom: 8px; }
 .dashboard-right .update-time { flex-shrink: 0; }
-.main-layout { display: flex; gap: 20px; min-height: calc(100vh - 160px); }
+/* flex: 1 而非 min-height 猜视口：壳层高度已由 .app-main 定死，猜出来的 100vh-160 会多出十几像素，
+ * 导致「装满视口」的页面（策略/回测）反而要滚一点。 */
+.main-layout { display: flex; gap: 20px; flex: 1; min-height: 0; }
 .sidebar-left { width: 400px; flex-shrink: 0; }
-.content-area { flex: 1; min-width: 0; }
+.content-area { flex: 1; min-width: 0; min-height: 0; }
 .content-area.full-width { width: 100%; }
 .compare-panel { margin-bottom: 20px; border-radius: var(--radius-lg); background: var(--bg-card); box-shadow: var(--shadow-md); overflow: hidden; }
 /* 头部导航阈值（唯一一处）：≤1400px 时头部内联导航放不下（6 个按钮 ≈649px + 搜索框），
@@ -107,9 +109,6 @@
 }
 /* 手机只留搜索行：应用名/slogan/汉堡菜单/告警铃/设置按钮全部隐藏，导航交给底部 BTabBar */
 @media (max-width: 768px) {
-  /* 壳层真实高度：给「装满视口、自己内部滚」的页面（回测工作台）算高度用。
-   * 改动这里的 padding / 头部行高 / 底栏高度就要同步这两个值。 */
-  :root { --app-header-h: 64px; --app-tabbar-h: 57px; }
   .app-header { padding: 10px 16px; }
   .header-content { flex-direction: column; gap: 12px; }
   .header-left { display: none; }
