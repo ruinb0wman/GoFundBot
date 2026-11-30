@@ -103,7 +103,7 @@ function onTemplateChange(event: Event) {
 <style scoped>
 .backtest-workspace {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   gap: 12px;
   /* 高度由壳层给（.content-area 已定高），页面本身不滚 —— 原来用 100vh-140 猜，猜出来的高度和真实壳层差十几像素，
    * 于是「装满视口」的页面反而多出一条细滚动条。 */
@@ -111,12 +111,14 @@ function onTemplateChange(event: Event) {
   min-height: 560px;
 }
 
+/* 宽屏：左侧方案列表定宽、右侧工作台占满（<=900px 时在下面改回上下堆叠） */
 .workspace-top {
   display: grid;
-  grid-template-columns: 300px 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
-  flex: 1 1 45%;
-  min-height: 260px;
+  flex: 0 0 300px;
+  min-width: 0;
+  min-height: 0;
 }
 
 .chat-panel-wrap {
@@ -127,8 +129,9 @@ function onTemplateChange(event: Event) {
 }
 
 .workbench {
-  flex: 1 1 55%;
-  min-height: 280px;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -219,6 +222,8 @@ function onTemplateChange(event: Event) {
 .edit-pane {
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-height: 0;
   gap: 10px;
 }
 
@@ -232,9 +237,11 @@ function onTemplateChange(event: Event) {
 }
 
 .editor-wrap {
+  flex: 1;
+  min-height: 220px;
   border: 1px solid var(--border-default);
-  border-radius: 8px;
   overflow: hidden;
+  border-radius: 8px;
 }
 
 .result-empty {
@@ -245,18 +252,15 @@ function onTemplateChange(event: Event) {
 }
 
 @media (max-width: 900px) {
-  .workspace-top {
-    grid-template-columns: minmax(0, 1fr);
-  }
   /* 工作台占满壳层给的高度，页面本身不滚（否则整页一滚，搜索行和底栏就离开屏幕遮挡内容）。
    * 高度来自 .content-area（App.css 的 .main-layout: flex 1），不再自己算 100dvh。 */
   .backtest-workspace {
+    flex-direction: column;
     min-height: 0;
   }
   /* 方案列表按内容定高（最多 40%），剩下的给编辑器；两边各自内部滚 */
   .workspace-top { flex: 0 0 auto; min-height: 96px; max-height: 32%; }
   .workbench { flex: 1 1 auto; min-height: 0; overflow: auto; }
-  .edit-pane { flex: 1; min-height: 0; }
   .editor-wrap { flex: 1; height: auto; min-height: 180px; }
 }
 </style>
